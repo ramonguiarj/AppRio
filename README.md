@@ -28,3 +28,21 @@ Qualquer atualização que você quiser fazer depois: edite os arquivos direto n
 - O app pode ser instalado na tela inicial do celular e abre sem internet (arquivos `public/manifest.webmanifest` e `public/sw.js`).
   Se mudar algo grande e quiser forçar todo mundo a baixar a versão nova, troque `VERSION` no `public/sw.js`.
 - Estatísticas de visitas: no painel da Vercel, abra o projeto → aba **Analytics** → **Enable**.
+
+## Mais lugares, horários e busca (tudo gratuito, sem chave)
+
+O app não usa nenhum serviço pago. Os dados extras vêm do **OpenStreetMap** (© colaboradores do OpenStreetMap, licença ODbL):
+
+- `api/explore-places.js` traz mais pontos turísticos (os que têm página na Wikidata), praias, shoppings,
+  lojas de lembrancinhas, hospitais, farmácias 24h, câmbio, aeroportos e rodoviária. Hotéis, restaurantes
+  e bares continuam só com a lista feita à mão, porque o OpenStreetMap não tem notas.
+- `api/place-details.js` traz o horário de funcionamento (para "Aberto agora") quando a ficha é aberta.
+- `api/search-places.js` busca lugares que não estão na lista, pelo Photon (busca do OpenStreetMap).
+- As respostas ficam guardadas na Vercel por 30 dias (busca: 1 dia), para não sobrecarregar os servidores gratuitos.
+
+## Páginas de cada lugar (Google)
+
+- `scripts/build-place-pages.mjs` roda depois do build e gera uma página por lugar em
+  português (`/lugar/...`), inglês (`/en/place/...`) e espanhol (`/es/lugar/...`),
+  as listas `/lugares`, `/en/places`, `/es/lugares`, o `sitemap.xml` e o `robots.txt`.
+- Se o app mudar de endereço, configure a variável `SITE_URL` na Vercel (ex.: `https://seudominio.com.br`).

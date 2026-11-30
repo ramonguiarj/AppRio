@@ -113,6 +113,9 @@ export const EXTRA_COPY = {
     "Precisa de ajuda com seu roteiro? Fale com o Ramon.": "Need help with your trip? Talk to Ramon.",
     "Escolha um tópico pra ver no mapa.": "Choose a topic to see it on the map.",
     "Instalar o app": "Install the app",
+    "Farmácias": "Pharmacies",
+    "Aberto agora (quando o horário é conhecido)": "Open now (when hours are known)",
+    "Carregando mais lugares...": "Loading more places...",
   },
   es: {
     "Passeios com o Ramon": "Paseos con Ramon", "em linha reta": "distancia en línea recta", "avaliações no Google": "reseñas en Google",
@@ -126,6 +129,9 @@ export const EXTRA_COPY = {
     "Precisa de ajuda com seu roteiro? Fale com o Ramon.": "¿Necesitas ayuda con tu viaje? Habla con Ramon.",
     "Escolha um tópico pra ver no mapa.": "Elige un tema para verlo en el mapa.",
     "Instalar o app": "Instalar la app",
+    "Farmácias": "Farmacias",
+    "Aberto agora (quando o horário é conhecido)": "Abierto ahora (cuando se conoce el horario)",
+    "Carregando mais lugares...": "Cargando más lugares...",
   },
 };
 export const translate = (lang, text) => EXTRA_COPY[lang]?.[text] || COPY[lang]?.[text] || text;

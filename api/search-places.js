@@ -1,14 +1,10 @@
-const CATEGORIAS = {
-  hospedagem: "hotel",
-  alimentacao: "restaurant",
-  diversao: "live music venue OR bar",
-  turismo: "tourist attraction",
-  praias: "beach",
-  compras: "shopping",
-  transporte: "public transport",
-  servicos: "tourist services",
-};
-const IDIOMAS = { pt: "pt-BR", en: "en", es: "es" };
+// Busca de lugares que não estão na lista do app.
+// Usa o Photon (busca do OpenStreetMap feita pela Komoot): gratuito e sem chave.
+// Dados © colaboradores do OpenStreetMap (licença ODbL).
+const CATEGORIAS = new Set(["hospedagem", "alimentacao", "diversao", "turismo", "praias", "compras", "transporte", "servicos"]);
+const IDIOMAS = new Set(["pt", "en", "es"]);
+// oeste, sul, leste, norte (município do Rio)
+const BBOX = "-43.8,-23.09,-43.09,-22.74";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -23,44 +19,36 @@ export default async function handler(req, res) {
   if (q.length < 3 || q.length > 120) {
     return res.status(400).json({ erro: "A busca deve ter entre 3 e 120 caracteres." });
   }
-  if (!Object.hasOwn(CATEGORIAS, categoria) || !Object.hasOwn(IDIOMAS, idioma)) {
+  if (!CATEGORIAS.has(categoria) || !IDIOMAS.has(idioma)) {
     return res.status(400).json({ erro: "Categoria ou idioma inválido." });
   }
 
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return res.status(503).json({ erro: "Busca externa indisponível." });
-
   try {
-    const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.rating,places.location",
-      },
-      body: JSON.stringify({
-        textQuery: `${q} ${CATEGORIAS[categoria]} Rio de Janeiro`,
-        languageCode: IDIOMAS[idioma],
-        regionCode: "BR",
-        locationBias: {
-          circle: { center: { latitude: -22.955, longitude: -43.19 }, radius: 12000 },
-        },
-      }),
+    const params = new URLSearchParams({ q, limit: "10", bbox: BBOX, lat: "-22.955", lon: "-43.19" });
+    if (idioma === "en") params.set("lang", "en");
+    const response = await fetch(`https://photon.komoot.io/api/?${params}`, {
+      headers: { "User-Agent": "RamonGuia/1.0 (https://guiario.vercel.app)" },
       signal: AbortSignal.timeout(8000),
     });
-
     if (!response.ok) return res.status(502).json({ erro: "Busca externa indisponível." });
     const data = await response.json();
-    const lugares = (data.places || []).filter((place) => Number.isFinite(place.location?.latitude) && Number.isFinite(place.location?.longitude)).map((place) => ({
-      id: place.id,
-      nome: place.displayName?.text ?? "",
-      endereco: place.formattedAddress ?? "",
-      avaliacao: place.rating ?? null,
-      lat: place.location?.latitude ?? null,
-      lng: place.location?.longitude ?? null,
-      origem: "google",
-    }));
-    res.setHeader("Cache-Control", "no-store");
+    const lugares = (data.features || [])
+      .filter((f) => f?.properties?.name && Array.isArray(f.geometry?.coordinates))
+      .map((f) => {
+        const p = f.properties;
+        const [lng, lat] = f.geometry.coordinates;
+        return {
+          id: `osm-${String(p.osm_type || "N").toLowerCase()[0]}${p.osm_id}`,
+          nome: p.name,
+          endereco: [p.district || p.locality, p.city].filter(Boolean).join(", ") || "Rio de Janeiro",
+          avaliacao: null,
+          lat,
+          lng,
+          origem: "osm",
+        };
+      });
+    // A mesma busca costuma se repetir; guarda por 1 dia
+    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
     return res.status(200).json({ lugares });
   } catch {
     return res.status(502).json({ erro: "Busca externa indisponível." });

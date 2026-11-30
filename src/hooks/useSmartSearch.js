@@ -30,6 +30,12 @@ export function useSmartSearch(listaLocal, categoria, idioma = "pt") {
     [listaLocal]
   );
 
+  // Quando a lista muda (ex.: chegaram mais lugares do Google), atualiza o resultado
+  useEffect(() => {
+    if (!termo.trim()) setResultados(ordenados);
+    else if (origem === "local") setResultados(filtrar(listaLocal, termo));
+  }, [ordenados]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const buscar = useCallback((novoTermo) => {
     const consulta = String(novoTermo || "").slice(0, 120);
     setTermo(consulta);
@@ -77,10 +83,10 @@ export function useSmartSearch(listaLocal, categoria, idioma = "pt") {
           rating: place.avaliacao || 0,
           price: "",
           tip: "",
-          origem: "google",
+          origem: "osm",
         }));
         setResultados(lugares);
-        setOrigem(lugares.length ? "google" : "vazio");
+        setOrigem(lugares.length ? "externo" : "vazio");
       } catch (error) {
         if (error.name !== "AbortError" && sequence === sequenceRef.current) {
           setErro(idioma === "en" ? "Search is temporarily unavailable. Please try again." : idioma === "es" ? "La búsqueda no está disponible ahora. Inténtalo de nuevo." : "A busca está temporariamente indisponível. Tente novamente.");

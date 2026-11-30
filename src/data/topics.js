@@ -33,6 +33,7 @@ export const SUBTABS = {
     { id: "rodoviarias", label: "Rodoviária" },
     { id: "hospitais", label: "Hospitais" },
     { id: "cambio", label: "Câmbio" },
+    { id: "farmacias", label: "Farmácias" },
   ],
   compras: [
     { id: "todos", label: "Todos" },
