@@ -83,10 +83,10 @@ export function useSmartSearch(listaLocal, categoria, idioma = "pt") {
           rating: place.avaliacao || 0,
           price: "",
           tip: "",
-          origem: "google",
+          origem: "osm",
         }));
         setResultados(lugares);
-        setOrigem(lugares.length ? "google" : "vazio");
+        setOrigem(lugares.length ? "externo" : "vazio");
       } catch (error) {
         if (error.name !== "AbortError" && sequence === sequenceRef.current) {
           setErro(idioma === "en" ? "Search is temporarily unavailable. Please try again." : idioma === "es" ? "La búsqueda no está disponible ahora. Inténtalo de nuevo." : "A busca está temporariamente indisponível. Tente novamente.");

@@ -1,82 +1,71 @@
-// Lista mais lugares bem avaliados de cada categoria, direto do Google Places.
-// A resposta fica guardada na Vercel por 30 dias, pra ficar dentro da cota gratuita do Google.
-import { RIO_BOUNDS, googleFetch, neighborhoodOf, priceText, hoursOf, insideRio } from "./_google.js";
+// Mais lugares por categoria, vindos do OpenStreetMap (gratuito, sem chave).
+// Dados © colaboradores do OpenStreetMap (licença ODbL).
+// A resposta fica guardada na Vercel por 30 dias.
+//
+// Só para categorias em que o OSM é confiável sem avaliações: pontos turísticos
+// (os que têm página na Wikidata), praias, compras e serviços. Hotéis,
+// restaurantes e bares continuam só com a lista feita à mão, porque o OSM não
+// tem notas e o app mostraria lugares sem saber se são bons.
+import { PLACES } from "../src/data/places.js";
+import { RIO_BBOX, overpass, elementCoords, elementId, insideRio, parseOpeningHours } from "./_osm.js";
 
-const BAIRROS_TURISTICOS = ["Copacabana", "Ipanema", "Leblon", "Botafogo", "Flamengo", "Centro", "Lapa", "Santa Teresa", "Barra da Tijuca"];
+const CITY = RIO_BBOX.join(",");
+// Zona Sul, Centro e Barra — onde o turista mais circula
+const TOURIST = [-23.03, -43.4, -22.88, -43.15].join(",");
 
-// Cada busca: q (texto), filtros mínimos e, se for o caso, subaba (sub) ou refeição (meals)
-const PLANOS = {
-  hospedagem: [
-    ...["Copacabana", "Ipanema", "Leblon", "Botafogo", "Flamengo", "Centro", "Santa Teresa", "Barra da Tijuca", "Leme"].map((b) => ({ q: `hotel ${b}`, type: "lodging" })),
-    { q: "pousada Santa Teresa", type: "lodging" },
-    { q: "hostel Copacabana Ipanema", type: "lodging" },
-    { q: "hostel Botafogo Centro Lapa", type: "lodging" },
-  ].map((x) => ({ ...x, minRating: 4.3, minReviews: 100 })),
-  alimentacao: [
-    ...["Copacabana", "Ipanema", "Leblon", "Botafogo", "Centro", "Lapa", "Santa Teresa", "Urca", "Flamengo", "Jardim Botânico", "Barra da Tijuca"].map((b) => ({ q: `restaurante ${b}`, type: "restaurant", meals: ["almoco", "jantar"] })),
-    { q: "churrascaria Rio de Janeiro", type: "restaurant", meals: ["almoco", "jantar"] },
-    { q: "restaurante frutos do mar Zona Sul Rio", type: "restaurant", meals: ["almoco", "jantar"] },
-    { q: "comida brasileira típica Rio de Janeiro", type: "restaurant", meals: ["almoco", "jantar"] },
-    { q: "café da manhã brunch Zona Sul Rio", meals: ["cafe"] },
-    { q: "padaria café Centro Rio de Janeiro", meals: ["cafe"] },
-  ].map((x) => ({ ...x, minRating: 4.4, minReviews: 200 })),
-  diversao: [
-    { q: "roda de samba Rio de Janeiro" },
-    { q: "samba ao vivo Lapa" },
-    { q: "pagode ao vivo Rio de Janeiro" },
-    { q: "bar com música ao vivo Botafogo" },
-    { q: "bar com música ao vivo Copacabana" },
-    { q: "bar com música ao vivo Ipanema Leblon" },
-    { q: "boteco tradicional Centro Rio" },
-    { q: "bar Botafogo" },
-    { q: "bar Leblon" },
-    { q: "rooftop bar Rio de Janeiro" },
-    { q: "jazz bar bossa nova Rio de Janeiro" },
-    { q: "casa de show Rio de Janeiro" },
-  ].map((x) => ({ ...x, minRating: 4.3, minReviews: 150 })),
-  turismo: [
-    { q: "pontos turísticos Rio de Janeiro" },
-    { q: "museu Rio de Janeiro" },
-    { q: "mirante Rio de Janeiro" },
-    { q: "igreja histórica Centro Rio de Janeiro" },
-    { q: "parque Rio de Janeiro" },
-    { q: "trilha Rio de Janeiro" },
-    { q: "centro cultural Rio de Janeiro" },
-    { q: "monumento histórico Rio de Janeiro" },
-    { q: "pôr do sol Rio de Janeiro" },
-  ].map((x) => ({ ...x, minRating: 4.4, minReviews: 300 })),
-  praias: [
-    { q: "praia Zona Sul Rio de Janeiro" },
-    { q: "praia Barra da Tijuca Recreio" },
-    { q: "praia Zona Oeste Rio de Janeiro Grumari Guaratiba" },
-    { q: "praia Niterói Rio de Janeiro baía" },
-    { q: "praia Ilha de Paquetá Ilha do Governador" },
-    { q: "praia Rio de Janeiro" },
-  ].map((x) => ({ ...x, type: "beach", minRating: 4.2, minReviews: 50 })),
-  compras: [
-    { q: "loja de souvenirs Rio de Janeiro", sub: "lembrancinhas" },
-    { q: "loja de artesanato Rio de Janeiro", sub: "lembrancinhas" },
-    { q: "feira de artesanato Rio de Janeiro", sub: "lembrancinhas" },
-    { q: "loja de lembranças Copacabana Ipanema", sub: "lembrancinhas" },
-    { q: "shopping center Zona Sul Rio de Janeiro", sub: "shopping", type: "shopping_mall" },
-    { q: "shopping center Centro Barra Rio de Janeiro", sub: "shopping", type: "shopping_mall" },
-  ].map((x) => ({ ...x, minRating: 4.2, minReviews: 100 })),
-  servicos: [
-    { q: "aeroporto Rio de Janeiro", sub: "aeroportos", type: "airport", minReviews: 500 },
-    { q: "rodoviária Rio de Janeiro", sub: "rodoviarias", minReviews: 200 },
-    { q: "hospital particular pronto socorro Zona Sul Rio", sub: "hospitais", type: "hospital" },
-    { q: "hospital pronto socorro Centro Barra Rio", sub: "hospitais", type: "hospital" },
-    { q: "casa de câmbio Copacabana Ipanema", sub: "cambio" },
-    { q: "casa de câmbio Centro Botafogo Leblon", sub: "cambio" },
-    { q: "farmácia 24 horas Copacabana Ipanema", sub: "farmacias", type: "pharmacy" },
-    { q: "farmácia 24 horas Botafogo Centro Leblon", sub: "farmacias", type: "pharmacy" },
-  ].map((x) => ({ minRating: 3.8, minReviews: 50, ...x })),
+const QUERIES = {
+  turismo: `
+    nwr["tourism"~"^(attraction|museum|viewpoint|gallery|aquarium|zoo)$"]["name"]["wikidata"](${CITY});
+    nwr["historic"~"^(monument|fort|castle|church|memorial|building|ruins)$"]["name"]["wikidata"](${CITY});
+    nwr["leisure"~"^(park|garden|nature_reserve)$"]["name"]["wikidata"](${CITY});
+    nwr["amenity"~"^(theatre|arts_centre|planetarium)$"]["name"]["wikidata"](${CITY});`,
+  praias: `
+    nwr["natural"="beach"]["name"](${CITY});`,
+  compras: `
+    nwr["shop"="mall"]["name"](${CITY});
+    nwr["shop"~"^(gift|souvenir|craft|art)$"]["name"](${TOURIST});
+    nwr["amenity"="marketplace"]["name"](${TOURIST});`,
+  servicos: `
+    nwr["aeroway"="aerodrome"]["iata"](${CITY});
+    nwr["amenity"="bus_station"]["name"~"Rodovi",i](${CITY});
+    nwr["amenity"="hospital"]["name"]["emergency"!="no"](${TOURIST});
+    nwr["amenity"="pharmacy"]["opening_hours"="24/7"](${TOURIST});
+    nwr["amenity"="bureau_de_change"]["name"](${TOURIST});`,
 };
 
-const FIELD_MASK = [
-  "places.id", "places.displayName", "places.location", "places.formattedAddress", "places.addressComponents",
-  "places.rating", "places.userRatingCount", "places.priceRange", "places.regularOpeningHours", "places.businessStatus",
-].join(",");
+function subOf(cat, t) {
+  if (cat === "turismo") return t.tourism === "viewpoint" ? "por-do-sol" : "cultura";
+  if (cat === "compras") return t.shop === "mall" ? "shopping" : "lembrancinhas";
+  if (cat === "servicos") {
+    if (t.aeroway) return "aeroportos";
+    if (t.amenity === "bus_station") return "rodoviarias";
+    if (t.amenity === "hospital") return "hospitais";
+    if (t.amenity === "pharmacy") return "farmacias";
+    if (t.amenity === "bureau_de_change") return "cambio";
+  }
+  return undefined;
+}
+
+// Bairro: usa o do OSM; se não tiver, o bairro mais próximo entre os lugares da lista
+const CENTROIDS = (() => {
+  const acc = new Map();
+  for (const p of PLACES) {
+    if (!p.bairro || /[/(]/.test(p.bairro)) continue;
+    const a = acc.get(p.bairro) || { lat: 0, lng: 0, n: 0 };
+    a.lat += p.lat; a.lng += p.lng; a.n += 1;
+    acc.set(p.bairro, a);
+  }
+  return [...acc.entries()].map(([bairro, a]) => ({ bairro, lat: a.lat / a.n, lng: a.lng / a.n }));
+})();
+function nearestBairro(lat, lng) {
+  let best = null;
+  for (const c of CENTROIDS) {
+    const d = (c.lat - lat) ** 2 + ((c.lng - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
+    if (!best || d < best.d) best = { d, bairro: c.bairro };
+  }
+  // mais de ~1,5 km do bairro conhecido mais próximo: não arrisca
+  return best && best.d < 0.0002 ? best.bairro : "Rio de Janeiro";
+}
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -84,67 +73,42 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: "Método não permitido." });
   }
   const categoria = typeof req.query?.categoria === "string" ? req.query.categoria : "";
-  const plano = Object.hasOwn(PLANOS, categoria) ? PLANOS[categoria] : null;
-  if (!plano) return res.status(400).json({ erro: "Categoria inválida." });
-
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return res.status(503).json({ erro: "Busca externa indisponível." });
-
-  const resultados = await Promise.allSettled(plano.map((busca) => googleFetch("https://places.googleapis.com/v1/places:searchText", {
-    apiKey,
-    fieldMask: FIELD_MASK,
-    body: {
-      textQuery: busca.q,
-      languageCode: "pt-BR",
-      regionCode: "BR",
-      pageSize: 20,
-      minRating: Math.floor(busca.minRating * 2) / 2, // o Google só aceita múltiplos de 0,5
-      locationRestriction: RIO_BOUNDS,
-      ...(busca.type ? { includedType: busca.type } : {}),
-    },
-  }).then((data) => ({ busca, places: data.places || [] }))));
-
-  const vistos = new Map();
-  let falhas = 0;
-  for (const r of resultados) {
-    if (r.status !== "fulfilled") { falhas++; continue; }
-    const { busca, places } = r.value;
-    for (const place of places) {
-      const lat = place.location?.latitude;
-      const lng = place.location?.longitude;
-      const rating = Number(place.rating || 0);
-      const reviews = Number(place.userRatingCount || 0);
-      if (!place.id || !Number.isFinite(lat) || !Number.isFinite(lng) || !insideRio(lat, lng)) continue;
-      if (place.businessStatus && place.businessStatus !== "OPERATIONAL") continue;
-      if (rating < busca.minRating || reviews < busca.minReviews) continue;
-      const anterior = vistos.get(place.id);
-      if (anterior) {
-        // mesmo lugar achado em duas buscas: junta as refeições
-        if (busca.meals) anterior.meals = [...new Set([...(anterior.meals || []), ...busca.meals])];
-        continue;
-      }
-      vistos.set(place.id, {
-        id: place.id,
-        name: place.displayName?.text || "",
-        cat: categoria,
-        ...(busca.sub ? { sub: busca.sub } : {}),
-        ...(busca.meals ? { meals: busca.meals } : {}),
-        bairro: neighborhoodOf(place),
-        lat: Math.round(lat * 1e6) / 1e6,
-        lng: Math.round(lng * 1e6) / 1e6,
-        rating,
-        reviews,
-        price: priceText(place),
-        hours: hoursOf(place),
-        origem: "google",
-      });
-    }
+  if (!Object.hasOwn(QUERIES, categoria)) {
+    // Categoria sem lista extra: resposta vazia, guardada por bastante tempo
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=2592000");
+    return res.status(200).json({ categoria, lugares: [] });
   }
 
-  if (falhas === resultados.length) return res.status(502).json({ erro: "Busca externa indisponível." });
-
-  const lugares = [...vistos.values()].filter((p) => p.name);
-  // Guarda na Vercel por 30 dias; depois atualiza em segundo plano
-  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=2592000, stale-while-revalidate=604800");
-  return res.status(200).json({ categoria, atualizadoEm: new Date().toISOString(), lugares });
+  try {
+    const elements = await overpass(`[out:json][timeout:60];(${QUERIES[categoria]});out center tags;`);
+    const vistos = new Set();
+    const lugares = [];
+    for (const el of elements) {
+      const t = el.tags || {};
+      const name = (t["name:pt"] || t.name || "").trim();
+      const pos = elementCoords(el);
+      if (!name || !pos || !insideRio(pos.lat, pos.lng)) continue;
+      if (t.disused || t["disused:amenity"] || t.abandoned) continue;
+      const key = `${name.toLowerCase()}|${pos.lat.toFixed(3)}|${pos.lng.toFixed(3)}`;
+      if (vistos.has(key)) continue;
+      vistos.add(key);
+      const sub = subOf(categoria, t);
+      lugares.push({
+        id: elementId(el),
+        name: name.slice(0, 120),
+        cat: categoria,
+        ...(sub ? { sub } : {}),
+        bairro: (t["addr:suburb"] || nearestBairro(pos.lat, pos.lng)).slice(0, 60),
+        lat: Math.round(pos.lat * 1e6) / 1e6,
+        lng: Math.round(pos.lng * 1e6) / 1e6,
+        rating: 0,
+        hours: parseOpeningHours(t.opening_hours),
+        origem: "osm",
+      });
+    }
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800");
+    return res.status(200).json({ categoria, atualizadoEm: new Date().toISOString(), lugares: lugares.slice(0, 250) });
+  } catch {
+    return res.status(502).json({ erro: "Indisponível no momento." });
+  }
 }

@@ -1,5 +1,5 @@
 // "Aberto agora": calcula pelo horário do Rio (America/Sao_Paulo) a partir dos
-// períodos de funcionamento do Google. Cada período: { o: [dia, hora, min], c: [dia, hora, min] | null }
+// períodos de funcionamento (vindos do OpenStreetMap). Cada período: { o: [dia, hora, min], c: [dia, hora, min] | null }
 // dia 0 = domingo.
 
 const WEEK = 7 * 24 * 60;
@@ -43,9 +43,9 @@ export function openStatus(periods, date = new Date()) {
 }
 
 const LABELS = {
-  pt: { open: "Aberto agora", closed: "Fechado agora", always: "Aberto 24 horas", closes: "fecha às", opens: "abre", at: "às", tomorrow: "amanhã", closedDay: "Fechado", title: "Horário de funcionamento", source: "Horários do Google; podem mudar em feriados." },
-  en: { open: "Open now", closed: "Closed now", always: "Open 24 hours", closes: "closes at", opens: "opens", at: "at", tomorrow: "tomorrow", closedDay: "Closed", title: "Opening hours", source: "Hours from Google; may change on holidays." },
-  es: { open: "Abierto ahora", closed: "Cerrado ahora", always: "Abierto las 24 horas", closes: "cierra a las", opens: "abre", at: "a las", tomorrow: "mañana", closedDay: "Cerrado", title: "Horario", source: "Horarios de Google; pueden cambiar en feriados." },
+  pt: { open: "Aberto agora", closed: "Fechado agora", always: "Aberto 24 horas", closes: "fecha às", opens: "abre", at: "às", tomorrow: "amanhã", closedDay: "Fechado", title: "Horário de funcionamento", source: "Horários do OpenStreetMap; podem mudar em feriados." },
+  en: { open: "Open now", closed: "Closed now", always: "Open 24 hours", closes: "closes at", opens: "opens", at: "at", tomorrow: "tomorrow", closedDay: "Closed", title: "Opening hours", source: "Hours from OpenStreetMap; may change on holidays." },
+  es: { open: "Abierto ahora", closed: "Cerrado ahora", always: "Abierto las 24 horas", closes: "cierra a las", opens: "abre", at: "a las", tomorrow: "mañana", closedDay: "Cerrado", title: "Horario", source: "Horarios de OpenStreetMap; pueden cambiar en feriados." },
 };
 export const hoursLabels = (lang) => LABELS[lang] || LABELS.pt;
 

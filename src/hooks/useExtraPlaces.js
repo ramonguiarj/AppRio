@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
-// Busca mais lugares da categoria no Google (via /api/explore-places) e junta
+// Busca mais lugares da categoria no OpenStreetMap (via /api/explore-places) e junta
 // com a lista feita à mão, sem repetir lugares. Guarda o resultado no celular
 // para funcionar sem internet e não consultar o servidor toda hora.
-const CATEGORIES = new Set(["hospedagem", "alimentacao", "diversao", "turismo", "praias", "compras", "servicos"]);
-const CACHE_PREFIX = "apprio-explore-v1-";
+// Hotéis, restaurantes e bares ficam só com a lista feita à mão (o OSM não tem notas)
+const CATEGORIES = new Set(["turismo", "praias", "compras", "servicos"]);
+const CACHE_PREFIX = "apprio-explore-v2-";
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
 function readCache(cat) {
@@ -37,7 +38,7 @@ function distanceKm(a, b) {
   return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
 }
 
-// O lugar do Google é o mesmo de um lugar da lista? (perto e com nome parecido)
+// O lugar extra é o mesmo de um lugar da lista? (perto e com nome parecido)
 export function isSamePlace(g, local) {
   const d = distanceKm(g, local);
   if (d > 0.6) return false;
@@ -50,7 +51,7 @@ export function isSamePlace(g, local) {
   return shared > 0 && (d < 0.25 || shared >= 2);
 }
 
-export function useGooglePlaces(category, curated) {
+export function useExtraPlaces(category, curated) {
   const [byCat, setByCat] = useState(() => {
     const initial = {};
     for (const cat of CATEGORIES) { const c = readCache(cat); if (c) initial[cat] = c.lugares; }
