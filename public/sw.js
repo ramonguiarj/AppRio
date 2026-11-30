@@ -3,7 +3,7 @@
 // - Arquivos do app (JS, CSS, imagens, fontes): usa o que já está salvo e atualiza em segundo plano.
 // - Mapa: guarda os pedaços do mapa já vistos (até 300).
 // - A busca no Google (/api) nunca é salva.
-const VERSION = "v1";
+const VERSION = "v2";
 const APP_CACHE = `ramonguia-app-${VERSION}`;
 const TILE_CACHE = `ramonguia-tiles-${VERSION}`;
 const MAX_TILES = 300;
@@ -56,8 +56,12 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
-        .then((response) => { const copy = response.clone(); caches.open(APP_CACHE).then((c) => c.put("/", copy)); return response; })
-        .catch(() => caches.match("/"))
+        .then((response) => {
+          // guarda a página principal e as páginas de lugares que a pessoa abrir
+          if (response.ok) { const copy = response.clone(); caches.open(APP_CACHE).then((c) => c.put(url.pathname === "/" ? "/" : request, copy)); }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || caches.match("/"))
     );
     return;
   }

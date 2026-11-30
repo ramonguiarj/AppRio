@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-place-pages.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useSmartSearch } from "./hooks/useSmartSearch.js";
+import { useGooglePlaces } from "./hooks/useGooglePlaces.js";
+import { openStatus, statusText, weekSchedule, hoursLabels } from "./lib/openingHours.js";
 import { MapPin, Navigation, Star, Compass, Loader2, X, Sunrise, Sunset, Info, Map as MapIcon, List, MessageCircle, Share2 } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -133,30 +135,85 @@ function mapsLink(p) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
+// Lugares vindos do Google (id em texto) viajam no link do roteiro em "extra"
+const isGoogleId = (id) => typeof id === "string" && /^[A-Za-z0-9_-]{10,300}$/.test(id);
+const isValidId = (id) => Number.isInteger(id) || isGoogleId(id);
+function snapshot(p) {
+  return { id: p.id, name: p.name, cat: p.cat, bairro: p.bairro, lat: p.lat, lng: p.lng, rating: p.rating || 0, ...(Number.isFinite(p.reviews) ? { reviews: p.reviews } : {}), ...(p.price ? { price: p.price } : {}), ...(p.hours ? { hours: p.hours } : {}), origem: "google" };
+}
+function encodeExtra(places) {
+  const data = JSON.stringify(places.map((p) => [p.id, p.name, p.bairro, p.lat, p.lng, p.cat, p.rating || 0]));
+  const bytes = new TextEncoder().encode(data);
+  let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeExtra(raw) {
+  try {
+    const bin = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
+    const json = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    return JSON.parse(json)
+      .filter((x) => Array.isArray(x) && isGoogleId(x[0]) && typeof x[1] === "string" && Number.isFinite(x[3]) && Number.isFinite(x[4]))
+      .slice(0, 20)
+      .map(([id, name, bairro, lat, lng, cat, rating]) => ({ id, name: name.slice(0, 120), bairro: String(bairro || "").slice(0, 120), lat, lng, cat: String(cat || ""), rating: Number(rating) || 0, origem: "google" }));
+  } catch { return []; }
+}
 function readSharedItinerary() {
   try {
-    const raw = new URLSearchParams(window.location.search).get("roteiro");
-    if (!raw) return [];
-    const ids = raw.split("-").map(Number).filter((id) => Number.isInteger(id) && PLACES.some((p) => p.id === id));
-    return [...new Set(ids)].slice(0, 20);
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("roteiro") || "";
+    const extras = decodeExtra(params.get("extra") || "");
+    const ids = raw.split("-").map((x) => (/^\d+$/.test(x) ? Number(x) : x)).filter(isValidId);
+    const places = [...new Set(ids)].map((id) => (Number.isInteger(id) ? PLACES.find((p) => p.id === id) : extras.find((e) => e.id === id))).filter(Boolean);
+    return places.slice(0, 20);
   } catch { return []; }
+}
+
+// Horários buscados em /api/place-details ficam guardados no celular por 7 dias
+const HOURS_CACHE_KEY = "apprio-hours-v1";
+const HOURS_TTL = 7 * 24 * 60 * 60 * 1000;
+function readHoursCache() {
+  try {
+    const all = JSON.parse(localStorage.getItem(HOURS_CACHE_KEY) || "{}");
+    const now = Date.now();
+    return Object.fromEntries(Object.entries(all).filter(([, v]) => v && now - v.t < HOURS_TTL));
+  } catch { return {}; }
 }
 
 const formatCount = (n, lang) => Number(n).toLocaleString(lang === "pt" ? "pt-BR" : lang);
 
 export default function RioGuideApp() {
   const [language, setLanguage] = useState(() => {
-    try { return ["pt", "en", "es"].includes(localStorage.getItem("apprio-language")) ? localStorage.getItem("apprio-language") : "pt"; }
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get("lang");
+      if (["pt", "en", "es"].includes(fromUrl)) return fromUrl;
+      return ["pt", "en", "es"].includes(localStorage.getItem("apprio-language")) ? localStorage.getItem("apprio-language") : "pt";
+    }
     catch { return "pt"; }
   });
   const tx = (text) => translate(language, text);
   const [activeTopic, setActiveTopic] = useState("turismo");
   const [activeTab, setActiveTab] = useState("explorar");
-  const [savedIds, setSavedIds] = useState(() => { try { return JSON.parse(localStorage.getItem("apprio-saved-places") || "[]").filter(Number.isInteger); } catch { return []; } });
+  const [savedIds, setSavedIds] = useState(() => { try { return JSON.parse(localStorage.getItem("apprio-saved-places") || "[]").filter(isValidId); } catch { return []; } });
+  const [savedExtra, setSavedExtra] = useState(() => { try { const v = JSON.parse(localStorage.getItem("apprio-saved-extra") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
   const [activeSub, setActiveSub] = useState("todos");
   const [coords, setCoords] = useState(null);
   const [locStatus, setLocStatus] = useState("idle");
-  const [selected, setSelected] = useState(null);
+  // Link direto pra um lugar (vindo das páginas de cada lugar): /?lugar=60
+  const [selected, setSelected] = useState(() => {
+    try {
+      const id = Number(new URLSearchParams(window.location.search).get("lugar"));
+      return Number.isInteger(id) ? PLACES.find((p) => p.id === id) || null : null;
+    } catch { return null; }
+  });
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("lugar") && !url.searchParams.has("lang")) return;
+      if (selected) { setActiveTopic(selected.cat); }
+      url.searchParams.delete("lugar"); url.searchParams.delete("lang");
+      window.history.replaceState(null, "", url);
+    } catch {}
+  }, []);
   const [showIntro, setShowIntro] = useState(true);
   const [view, setView] = useState("lista");
   const [searchText, setSearchText] = useState("");
@@ -165,8 +222,15 @@ export default function RioGuideApp() {
   const [onlyWithPrice, setOnlyWithPrice] = useState(false);
   const [priceBand, setPriceBand] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  const savedPlaces = useMemo(() => savedIds.map((id) => PLACES.find((p) => p.id === id)).filter(Boolean), [savedIds]);
-  const toggleSaved = (id) => setSavedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  const google = useGooglePlaces(activeTopic, PLACES);
+  const placeById = (id) => (Number.isInteger(id) ? PLACES.find((p) => p.id === id) : savedExtra[id] || google.all.find((p) => p.id === id));
+  const savedPlaces = useMemo(() => savedIds.map(placeById).filter(Boolean), [savedIds, savedExtra, google.all]);
+  const toggleSaved = (place) => {
+    const id = place.id;
+    if (!isValidId(id)) return;
+    if (!savedIds.includes(id) && isGoogleId(id)) setSavedExtra((prev) => ({ ...prev, [id]: snapshot(place) }));
+    setSavedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  };
   const moveSaved = (id, offset) => setSavedIds((prev) => { const from = prev.indexOf(id); const to = from + offset; if (from < 0 || to < 0 || to >= prev.length) return prev; const next = [...prev]; [next[from], next[to]] = [next[to], next[from]]; return next; });
   const itineraryRoute = savedPlaces.length === 1 ? `https://www.google.com/maps/search/?api=1&query=${savedPlaces[0].lat},${savedPlaces[0].lng}` : savedPlaces.length > 1 ? `https://www.google.com/maps/dir/?api=1&origin=${savedPlaces[0].lat},${savedPlaces[0].lng}&destination=${savedPlaces[savedPlaces.length - 1].lat},${savedPlaces[savedPlaces.length - 1].lng}${savedPlaces.length > 2 ? `&waypoints=${savedPlaces.slice(1, -1).map((p) => `${p.lat},${p.lng}`).join("%7C")}` : ""}` : "";
   const guideCopy = (kind, index, field, fallback) => GUIDE_TRANSLATIONS[language]?.[kind]?.[index]?.[field] || fallback;
@@ -179,15 +243,21 @@ export default function RioGuideApp() {
   };
   const agendaDay = (d) => AGENDA_TRANSLATIONS.days[language]?.[d] || d;
   const agendaDesc = (d) => AGENDA_TRANSLATIONS.desc[language]?.[d] || d;
-  const [sharedIds, setSharedIds] = useState(readSharedItinerary);
+  const [sharedPlaces, setSharedPlaces] = useState(readSharedItinerary);
   const [shareStatus, setShareStatus] = useState("");
-  const clearSharedParam = () => { try { const url = new URL(window.location.href); url.searchParams.delete("roteiro"); window.history.replaceState(null, "", url); } catch {} };
-  const acceptShared = () => { setSavedIds((prev) => [...prev, ...sharedIds.filter((id) => !prev.includes(id))]); setSharedIds([]); clearSharedParam(); setActiveTab("roteiro"); };
-  const dismissShared = () => { setSharedIds([]); clearSharedParam(); };
+  const clearSharedParam = () => { try { const url = new URL(window.location.href); url.searchParams.delete("roteiro"); url.searchParams.delete("extra"); window.history.replaceState(null, "", url); } catch {} };
+  const acceptShared = () => {
+    const extras = sharedPlaces.filter((p) => isGoogleId(p.id));
+    if (extras.length) setSavedExtra((prev) => ({ ...prev, ...Object.fromEntries(extras.map((p) => [p.id, snapshot(p)])) }));
+    setSavedIds((prev) => [...prev, ...sharedPlaces.map((p) => p.id).filter((id) => !prev.includes(id))]);
+    setSharedPlaces([]); clearSharedParam(); setActiveTab("roteiro");
+  };
+  const dismissShared = () => { setSharedPlaces([]); clearSharedParam(); };
   const applyReadyItinerary = (it) => { setSavedIds((prev) => [...prev, ...it.places.filter((id) => !prev.includes(id))]); };
   const itineraryWhatsapp = whatsappLink(WHATSAPP_MESSAGES.roteiro[language](savedPlaces.map((p, i) => `${i + 1}. ${p.name} (${p.bairro})`).join("\n")));
   const shareItinerary = async () => {
-    const url = `${window.location.origin}/?roteiro=${savedIds.join("-")}`;
+    const extras = savedPlaces.filter((p) => isGoogleId(p.id));
+    const url = `${window.location.origin}/?roteiro=${savedPlaces.map((p) => p.id).join("-")}${extras.length ? `&extra=${encodeExtra(extras)}` : ""}`;
     const title = language === "en" ? "My Rio itinerary" : language === "es" ? "Mi itinerario en Río" : "Meu roteiro no Rio";
     try {
       if (navigator.share) { await navigator.share({ title, url }); return; }
@@ -212,7 +282,42 @@ export default function RioGuideApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selected]);
   useEffect(() => { try { localStorage.setItem("apprio-saved-places", JSON.stringify(savedIds)); } catch {} }, [savedIds]);
-  const searchBase = useMemo(() => PLACES.filter((p) => p.cat === activeTopic && (activeTopic !== "alimentacao" || activeSub === "todos" || (p.meals || []).includes(activeSub)) && (!["turismo", "servicos", "compras"].includes(activeTopic) || activeSub === "todos" || p.sub === activeSub)), [activeTopic, activeSub]);
+  useEffect(() => {
+    // guarda só os lugares do Google que ainda estão no roteiro
+    const keep = Object.fromEntries(Object.entries(savedExtra).filter(([id]) => savedIds.includes(id)));
+    try { localStorage.setItem("apprio-saved-extra", JSON.stringify(keep)); } catch {}
+  }, [savedExtra, savedIds]);
+
+  // ----- Aberto agora -----
+  const [hoursCache, setHoursCache] = useState(readHoursCache);
+  const [onlyOpenNow, setOnlyOpenNow] = useState(false);
+  const [showWeek, setShowWeek] = useState(false);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setClock(Date.now()), 60000); return () => clearInterval(t); }, []);
+  const hoursKey = (p) => String(p.id);
+  const hoursOfPlace = (p) => p.hours || hoursCache[hoursKey(p)]?.hours || null;
+  const placeOpenStatus = (p) => { const h = hoursOfPlace(p); return h ? openStatus(h, new Date(clock)) : null; };
+  useEffect(() => {
+    setShowWeek(false);
+    if (!selected || selected.hours || hoursCache[hoursKey(selected)]) return undefined;
+    const controller = new AbortController();
+    const params = isGoogleId(selected.id)
+      ? new URLSearchParams({ id: selected.id })
+      : new URLSearchParams({ q: `${selected.name} ${selected.bairro || ""}`.trim(), lat: String(selected.lat), lng: String(selected.lng) });
+    fetch(`/api/place-details?${params}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setHoursCache((prev) => {
+          const next = { ...prev, [hoursKey(selected)]: { t: Date.now(), hours: data.hours || null, reviews: data.reviews ?? null } };
+          try { localStorage.setItem(HOURS_CACHE_KEY, JSON.stringify(next)); } catch {}
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [selected]);
+  const searchBase = useMemo(() => [...PLACES, ...google.extra].filter((p) => p.cat === activeTopic && (activeTopic !== "alimentacao" || activeSub === "todos" || (p.meals || []).includes(activeSub)) && (!["turismo", "servicos", "compras"].includes(activeTopic) || activeSub === "todos" || p.sub === activeSub)), [activeTopic, activeSub, google.extra]);
   const search = useSmartSearch(searchBase, activeTopic, language);
   const neighborhoods = useMemo(() => [...new Set([...searchBase, ...search.results].map((p) => p.bairro).filter(Boolean))].sort((a, b) => a.localeCompare(b, language)), [searchBase, search.results, language]);
   const setAppLanguage = (value) => { setLanguage(value); try { localStorage.setItem("apprio-language", value); } catch {} };
@@ -236,6 +341,7 @@ export default function RioGuideApp() {
     if (filterNeighborhood) items = items.filter((p) => p.bairro === filterNeighborhood);
     if (highRatingOnly) items = items.filter((p) => Number(p.rating || 0) >= 4.5);
     if (onlyWithPrice) items = items.filter((p) => Boolean(p.price));
+    if (onlyOpenNow) items = items.filter((p) => placeOpenStatus(p)?.open);
     if (priceBand) items = items.filter((p) => { const text = String(p.price || ""); if (/gr[aá]tuit[oa]|gr[aá]tis/i.test(text)) return priceBand === "under100"; const matches = [...text.matchAll(/R\$\s*([\d.]+(?:,\d{1,2})?)/gi)]; if (!matches.length) return false; const minimum = Math.min(...matches.map((m) => Number(m[1].replace(/\./g, "").replace(",", ".")))); return priceBand === "under100" ? minimum < 100 : priceBand === "100to500" ? minimum >= 100 && minimum <= 500 : minimum > 500; });
     if (activeTopic === "alimentacao" && activeSub !== "todos") {
       items = items.filter((p) => p.meals && p.meals.includes(activeSub));
@@ -247,7 +353,7 @@ export default function RioGuideApp() {
       return items.map((p) => ({ ...p, dist: haversine(coords.lat, coords.lng, p.lat, p.lng) })).sort((a, b) => a.dist - b.dist);
     }
     return [...items].sort((a, b) => rankScore(b) - rankScore(a));
-  }, [activeTopic, activeSub, coords, search.results, filterNeighborhood, highRatingOnly, onlyWithPrice, priceBand]);
+  }, [activeTopic, activeSub, coords, search.results, filterNeighborhood, highRatingOnly, onlyWithPrice, priceBand, onlyOpenNow, hoursCache, clock]);
 
   const currentTopic = TOPICS.find((t) => t.id === activeTopic);
   const subtabs = SUBTABS[activeTopic];
@@ -297,10 +403,10 @@ export default function RioGuideApp() {
         </div>
       </div>
 
-      {sharedIds.length > 0 && (
+      {sharedPlaces.length > 0 && (
         <div role="region" aria-label={tx("Roteiro compartilhado com você")} style={{ margin: "18px 20px 0", background: "#0C3A3E", borderRadius: 16, padding: 16, border: "1px solid #E8B86D" }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontSize: 16, fontWeight: 600, marginBottom: 6 }}>{tx("Roteiro compartilhado com você")}</div>
-          <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.5, color: "rgba(225,220,198,0.8)" }}>{sharedIds.map((id) => PLACES.find((p) => p.id === id)?.name).filter(Boolean).join(" → ")}</p>
+          <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.5, color: "rgba(225,220,198,0.8)" }}>{sharedPlaces.map((p) => p.name).join(" → ")}</p>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" onClick={acceptShared} style={{ flex: 1, border: 0, borderRadius: 10, padding: "10px 12px", background: "#76C339", color: "#042F35", fontWeight: 700, cursor: "pointer" }}>{tx("Adicionar ao meu roteiro")}</button>
             <button type="button" onClick={dismissShared} style={{ border: "1px solid rgba(225,220,198,0.25)", borderRadius: 10, padding: "10px 12px", background: "transparent", color: "#E1DCC6", fontWeight: 600, cursor: "pointer" }}>{tx("Agora não")}</button>
@@ -456,7 +562,7 @@ export default function RioGuideApp() {
             <div style={{ display: "grid", gap: 3 }}>
               <button type="button" aria-label={language === "en" ? "Move up" : language === "es" ? "Subir" : "Mover para cima"} disabled={i === 0} onClick={() => moveSaved(p.id, -1)} style={{ minWidth: 34, minHeight: 30, borderRadius: 7, border: "1px solid rgba(225,220,198,0.25)", background: "#042F35", color: i === 0 ? "rgba(225,220,198,0.4)" : "#E1DCC6", cursor: i === 0 ? "default" : "pointer" }}>↑</button>
               <button type="button" aria-label={language === "en" ? "Move down" : language === "es" ? "Bajar" : "Mover para baixo"} disabled={i === savedPlaces.length - 1} onClick={() => moveSaved(p.id, 1)} style={{ minWidth: 34, minHeight: 30, borderRadius: 7, border: "1px solid rgba(225,220,198,0.25)", background: "#042F35", color: i === savedPlaces.length - 1 ? "rgba(225,220,198,0.4)" : "#E1DCC6", cursor: i === savedPlaces.length - 1 ? "default" : "pointer" }}>↓</button>
-              <button type="button" aria-label={language === "en" ? "Remove place" : language === "es" ? "Quitar lugar" : "Remover lugar"} onClick={() => toggleSaved(p.id)} style={{ minWidth: 34, minHeight: 30, borderRadius: 7, border: "1px solid rgba(225,220,198,0.25)", background: "#042F35", color: "#E1DCC6", cursor: "pointer" }}>×</button>
+              <button type="button" aria-label={language === "en" ? "Remove place" : language === "es" ? "Quitar lugar" : "Remover lugar"} onClick={() => toggleSaved(p)} style={{ minWidth: 34, minHeight: 30, borderRadius: 7, border: "1px solid rgba(225,220,198,0.25)", background: "#042F35", color: "#E1DCC6", cursor: "pointer" }}>×</button>
             </div>
           </div>)}
           {itineraryRoute && <a href={itineraryRoute} target="_blank" rel="noreferrer" style={{ display: "flex", justifyContent: "center", marginTop: 8, borderRadius: 12, padding: 13, background: "#76C339", color: "#042F35", textDecoration: "none", fontWeight: 700 }}>{tx("Abrir rota do roteiro")} ↗</a>}
@@ -478,7 +584,7 @@ export default function RioGuideApp() {
             <button type="button" disabled={done} onClick={() => applyReadyItinerary(it)} style={{ border: 0, borderRadius: 9, padding: "9px 12px", background: done ? "rgba(118,195,57,0.25)" : "#76C339", color: "#042F35", fontWeight: 700, cursor: done ? "default" : "pointer" }}>{done ? "✓" : tx("Usar este roteiro")}</button>
           </div>;
         })}
-      </div>) : activeTab === "dicas" ? (<div style={{ padding: "18px 20px" }}><h2 style={{ margin: "0 0 8px", fontFamily: "'Fraunces', serif" }}>{tx("Dicas essenciais pra quem chega agora")}</h2>{installPrompt && <button type="button" onClick={installApp} style={{ width: "100%", margin: "0 0 12px", border: 0, borderRadius: 12, padding: 12, background: "#E8B86D", color: "#042F35", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>📲 {tx("Instalar o app")}</button>}<p>{tx("Informações gerais: preços, horários e avaliações podem mudar. Confirme os detalhes diretamente com o estabelecimento antes de sair.")}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "rgba(225,220,198,0.76)" }}>{tx("As faixas de hospedagem e alimentação são estimativas para planejamento e variam por data, ocupação e consumo.")}</p>{ESSENTIALS.map((e, i) => <div key={i} className="card"><span style={{ fontWeight: 700 }}>{e.icon} {guideCopy("essentials", i, "title", e.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("essentials", i, "text", e.text)}</div></div>)}{TRANSPORT_MODES.map((m,i)=><div key={i} className="card"><span style={{ fontWeight: 700 }}>{m.icon} {guideCopy("transport", i, "title", m.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("transport", i, "text", m.text)}</div></div>)}<div style={{ marginTop: 8, background: "#0C3A3E", borderRadius: 14, padding: 16, border: "1px solid rgba(37,211,102,0.4)" }}><p style={{ margin: "0 0 12px", fontSize: 13 }}>{tx("Precisa de ajuda com seu roteiro? Fale com o Ramon.")}</p><a href={whatsappLink(WHATSAPP_MESSAGES.geral[language])} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: 13, background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 14 }}><MessageCircle size={16} /> {tx("Falar com o Ramon no WhatsApp")}</a></div></div>) : (activeTopic === "sobre" || activeTopic === "transporte" || (activeTopic === "diversao" && activeSub === "agenda")) ? null : <><div style={{ padding: "10px 20px 0" }}><input type="search" value={searchText} maxLength={120} onChange={(e) => { setSearchText(e.target.value); search.buscar(e.target.value); }} placeholder={tx("Buscar por nome, bairro ou tipo...")} aria-label={tx("Buscar por nome, bairro ou tipo...")} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(225,220,198,0.2)", background: "#0C3A3E", color: "#E1DCC6", fontSize: 14 }} />{search.carregando && <p role="status" style={{ fontSize: 12 }}>{tx("Localizando...")}</p>}{search.erro && <p role="alert" style={{ color: "#E27D60", fontSize: 12 }}>{search.erro}</p>}{search.origem === "google" && <p style={{ color: "#E8B86D", fontSize: 12 }}>{language === "en" ? "Google Maps data. Confirm current details before visiting." : language === "es" ? "Datos de Google Maps. Confirma los detalles antes de ir." : "Dados do Google Maps. Confirme as informações antes de visitar."}</p>}</div>
+      </div>) : activeTab === "dicas" ? (<div style={{ padding: "18px 20px" }}><h2 style={{ margin: "0 0 8px", fontFamily: "'Fraunces', serif" }}>{tx("Dicas essenciais pra quem chega agora")}</h2>{installPrompt && <button type="button" onClick={installApp} style={{ width: "100%", margin: "0 0 12px", border: 0, borderRadius: 12, padding: 12, background: "#E8B86D", color: "#042F35", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>📲 {tx("Instalar o app")}</button>}<p>{tx("Informações gerais: preços, horários e avaliações podem mudar. Confirme os detalhes diretamente com o estabelecimento antes de sair.")}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "rgba(225,220,198,0.76)" }}>{tx("As faixas de hospedagem e alimentação são estimativas para planejamento e variam por data, ocupação e consumo.")}</p>{ESSENTIALS.map((e, i) => <div key={i} className="card"><span style={{ fontWeight: 700 }}>{e.icon} {guideCopy("essentials", i, "title", e.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("essentials", i, "text", e.text)}</div></div>)}{TRANSPORT_MODES.map((m,i)=><div key={i} className="card"><span style={{ fontWeight: 700 }}>{m.icon} {guideCopy("transport", i, "title", m.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("transport", i, "text", m.text)}</div></div>)}<div style={{ marginTop: 8, background: "#0C3A3E", borderRadius: 14, padding: 16, border: "1px solid rgba(37,211,102,0.4)" }}><p style={{ margin: "0 0 12px", fontSize: 13 }}>{tx("Precisa de ajuda com seu roteiro? Fale com o Ramon.")}</p><a href={whatsappLink(WHATSAPP_MESSAGES.geral[language])} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: 13, background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 14 }}><MessageCircle size={16} /> {tx("Falar com o Ramon no WhatsApp")}</a></div><p style={{ marginTop: 16, fontSize: 12.5 }}><a href={language === "en" ? "/en/places" : language === "es" ? "/es/lugares" : "/lugares"} style={{ color: "#76C339" }}>{language === "en" ? "See all places in the guide" : language === "es" ? "Ver todos los lugares de la guía" : "Ver todos os lugares do guia"}</a></p></div>) : (activeTopic === "sobre" || activeTopic === "transporte" || (activeTopic === "diversao" && activeSub === "agenda")) ? null : <><div style={{ padding: "10px 20px 0" }}><input type="search" value={searchText} maxLength={120} onChange={(e) => { setSearchText(e.target.value); search.buscar(e.target.value); }} placeholder={tx("Buscar por nome, bairro ou tipo...")} aria-label={tx("Buscar por nome, bairro ou tipo...")} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(225,220,198,0.2)", background: "#0C3A3E", color: "#E1DCC6", fontSize: 14 }} />{search.carregando && <p role="status" style={{ fontSize: 12 }}>{tx("Localizando...")}</p>}{search.erro && <p role="alert" style={{ color: "#E27D60", fontSize: 12 }}>{search.erro}</p>}{google.loading && <p role="status" style={{ fontSize: 12, color: "rgba(225,220,198,0.65)" }}>{tx("Carregando mais lugares bem avaliados do Google...")}</p>}{search.origem === "google" && <p style={{ color: "#E8B86D", fontSize: 12 }}>{language === "en" ? "Google Maps data. Confirm current details before visiting." : language === "es" ? "Datos de Google Maps. Confirma los detalles antes de ir." : "Dados do Google Maps. Confirme as informações antes de visitar."}</p>}</div>
         <div style={{ padding: "8px 20px 0" }}>
           <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 2px", border: 0, background: "transparent", color: "#76C339", fontWeight: 700, cursor: "pointer" }}>
             <span>{showFilters ? tx("Ocultar filtros") : tx("Mostrar filtros")}</span><span aria-hidden="true">{showFilters ? "−" : "+"}</span>
@@ -498,7 +604,8 @@ export default function RioGuideApp() {
             <p style={{ margin: 0, fontSize: 11, lineHeight: 1.4, color: "rgba(225,220,198,0.76)" }}>{tx("Os valores são estimativas e podem variar. Confirme antes de sair.")}</p>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer" }}><input type="checkbox" checked={highRatingOnly} onChange={(e) => setHighRatingOnly(e.target.checked)} />{tx("Avaliação 4,5 ou mais")}</label>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer" }}><input type="checkbox" checked={onlyWithPrice} onChange={(e) => setOnlyWithPrice(e.target.checked)} />{tx("Somente locais com preço informado")}</label>
-            {(filterNeighborhood || highRatingOnly || onlyWithPrice || priceBand) && <button type="button" onClick={() => { setFilterNeighborhood(""); setHighRatingOnly(false); setOnlyWithPrice(false); setPriceBand(""); }} style={{ justifySelf: "start", border: 0, background: "transparent", color: "#76C339", fontWeight: 700, cursor: "pointer" }}>{tx("Limpar filtros")}</button>}
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer" }}><input type="checkbox" checked={onlyOpenNow} onChange={(e) => setOnlyOpenNow(e.target.checked)} />{tx("Aberto agora (lugares com horário do Google)")}</label>
+            {(filterNeighborhood || highRatingOnly || onlyWithPrice || priceBand || onlyOpenNow) && <button type="button" onClick={() => { setFilterNeighborhood(""); setHighRatingOnly(false); setOnlyWithPrice(false); setPriceBand(""); setOnlyOpenNow(false); }} style={{ justifySelf: "start", border: 0, background: "transparent", color: "#76C339", fontWeight: 700, cursor: "pointer" }}>{tx("Limpar filtros")}</button>}
           </div>}
         </div>
         {view === "mapa" ? (
@@ -527,8 +634,11 @@ export default function RioGuideApp() {
                   {p.dist !== undefined && <div style={{ color: "#E1DCC6", fontSize: 12.5, fontWeight: 600, marginTop: 4 }}>{formatDist(p.dist)}</div>}
                 </div>
               </div>
-              {Number.isFinite(p.reviews) && (
-                <div style={{ marginTop: 8, fontSize: 12, color: "rgba(225,220,198,0.6)" }}>{formatCount(p.reviews, language)} {tx("avaliações no Google")}</div>
+              {(Number.isFinite(p.reviews) || placeOpenStatus(p)) && (
+                <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "rgba(225,220,198,0.6)" }}>
+                  {placeOpenStatus(p) && <span style={{ fontWeight: 700, color: placeOpenStatus(p).open ? "#76C339" : "#E27D60" }}>{statusText(placeOpenStatus(p), language, new Date(clock))}</span>}
+                  {Number.isFinite(p.reviews) && <span>{formatCount(p.reviews, language)} {tx("avaliações no Google")}</span>}
+                </div>
               )}
             </div>
           ))}
@@ -560,6 +670,24 @@ export default function RioGuideApp() {
                 </div>
               )}
             </div>}
+            {placeOpenStatus(selected) && (
+              <div style={{ marginBottom: 14 }}>
+                <button type="button" aria-expanded={showWeek} onClick={() => setShowWeek((v) => !v)} style={{ display: "flex", alignItems: "center", gap: 8, border: 0, padding: 0, background: "transparent", cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: placeOpenStatus(selected).open ? "#76C339" : "#E27D60" }}>
+                  {statusText(placeOpenStatus(selected), language, new Date(clock))} <span aria-hidden="true" style={{ color: "rgba(225,220,198,0.6)", fontWeight: 500 }}>{showWeek ? "▴" : "▾"}</span>
+                </button>
+                {showWeek && (
+                  <div style={{ marginTop: 8, background: "rgba(225,220,198,0.06)", borderRadius: 10, padding: "10px 12px" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#76C339", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 6 }}>{hoursLabels(language).title}</div>
+                    {weekSchedule(hoursOfPlace(selected), language).map((d) => (
+                      <div key={d.day} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 12.5, padding: "2px 0", color: "rgba(225,220,198,0.85)" }}>
+                        <span style={{ textTransform: "capitalize" }}>{d.label}</span><span>{d.text}</span>
+                      </div>
+                    ))}
+                    <div style={{ marginTop: 6, fontSize: 11, color: "rgba(225,220,198,0.55)" }}>{hoursLabels(language).source}</div>
+                  </div>
+                )}
+              </div>
+            )}
             {placeText(selected, "tip") && <p style={{ fontSize: 14, lineHeight: 1.5, color: "#E1DCC6", marginBottom: selected.historia ? 10 : 16 }}>{placeText(selected, "tip")}</p>}
             {selected.historia && (
               <div style={{ background: "rgba(225,220,198,0.06)", borderRadius: 10, padding: 12, marginBottom: 16 }}>
@@ -567,7 +695,7 @@ export default function RioGuideApp() {
                 <p style={{ fontSize: 13, lineHeight: 1.5, color: "rgba(225,220,198,0.8)", margin: 0 }}>{placeText(selected, "historia")}</p>
               </div>
             )}
-            {Number.isInteger(selected.id) && <button onClick={() => toggleSaved(selected.id)} style={{ marginTop: 10, width: "100%", border: "1px solid rgba(225,220,198,0.25)", background: "rgba(225,220,198,0.06)", color: "#E1DCC6", padding: "11px 14px", borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{savedIds.includes(selected.id) ? (language === "en" ? "Remove from my itinerary" : language === "es" ? "Quitar de mi itinerario" : "Remover do meu roteiro") : (language === "en" ? "Save to my itinerary" : language === "es" ? "Guardar en mi itinerario" : "Salvar no meu roteiro")}</button>}
+            {isValidId(selected.id) && <button onClick={() => toggleSaved(selected)} style={{ marginTop: 10, width: "100%", border: "1px solid rgba(225,220,198,0.25)", background: "rgba(225,220,198,0.06)", color: "#E1DCC6", padding: "11px 14px", borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{savedIds.includes(selected.id) ? (language === "en" ? "Remove from my itinerary" : language === "es" ? "Quitar de mi itinerario" : "Remover do meu roteiro") : (language === "en" ? "Save to my itinerary" : language === "es" ? "Guardar en mi itinerario" : "Salvar no meu roteiro")}</button>}
             <a
               href={mapsLink(selected)}
               target="_blank" rel="noreferrer"

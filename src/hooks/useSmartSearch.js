@@ -30,6 +30,12 @@ export function useSmartSearch(listaLocal, categoria, idioma = "pt") {
     [listaLocal]
   );
 
+  // Quando a lista muda (ex.: chegaram mais lugares do Google), atualiza o resultado
+  useEffect(() => {
+    if (!termo.trim()) setResultados(ordenados);
+    else if (origem === "local") setResultados(filtrar(listaLocal, termo));
+  }, [ordenados]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const buscar = useCallback((novoTermo) => {
     const consulta = String(novoTermo || "").slice(0, 120);
     setTermo(consulta);

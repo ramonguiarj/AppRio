@@ -28,3 +28,18 @@ Qualquer atualização que você quiser fazer depois: edite os arquivos direto n
 - O app pode ser instalado na tela inicial do celular e abre sem internet (arquivos `public/manifest.webmanifest` e `public/sw.js`).
   Se mudar algo grande e quiser forçar todo mundo a baixar a versão nova, troque `VERSION` no `public/sw.js`.
 - Estatísticas de visitas: no painel da Vercel, abra o projeto → aba **Analytics** → **Enable**.
+
+## Dados do Google (mais lugares e "Aberto agora")
+
+- `api/explore-places.js` busca mais lugares bem avaliados de cada categoria no Google Places
+  (as buscas por bairro e as notas mínimas ficam no objeto `PLANOS`). A resposta fica guardada
+  na Vercel por 7 dias, então o Google é consultado poucas vezes por semana.
+- `api/place-details.js` traz o horário de funcionamento de um lugar quando a ficha é aberta.
+- As duas rotas usam a variável `GOOGLE_PLACES_API_KEY` (a mesma da busca) e a **Places API (New)**.
+
+## Páginas de cada lugar (Google)
+
+- `scripts/build-place-pages.mjs` roda depois do build e gera uma página por lugar em
+  português (`/lugar/...`), inglês (`/en/place/...`) e espanhol (`/es/lugar/...`),
+  as listas `/lugares`, `/en/places`, `/es/lugares`, o `sitemap.xml` e o `robots.txt`.
+- Se o app mudar de endereço, configure a variável `SITE_URL` na Vercel (ex.: `https://seudominio.com.br`).
