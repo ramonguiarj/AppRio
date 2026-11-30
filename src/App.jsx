@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useSmartSearch } from "./hooks/useSmartSearch.js";
 import { useExtraPlaces } from "./hooks/useExtraPlaces.js";
+import WeatherBar from "./components/WeatherBar.jsx";
 import { openStatus, statusText, weekSchedule, hoursLabels } from "./lib/openingHours.js";
 import { MapPin, Navigation, Star, Compass, Loader2, X, Sunrise, Sunset, Info, Map as MapIcon, List, MessageCircle, Share2 } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
@@ -122,13 +123,14 @@ const PRIOR_WEIGHT = 200;
 const DEFAULT_REVIEWS = 300; // lugares selecionados à mão, sem contagem salva
 function rankScore(p) {
   const rating = Number(p.rating || 0);
-  if (!rating) return 0;
+  // lugares premiados (Michelin, Veja Rio...) sem nota do Google ficam junto dos bem avaliados
+  if (!rating) return p.award ? (/estrela|Chave/.test(p.award.pt) ? 4.9 : 4.75) : 0;
   const reviews = Number.isFinite(p.reviews) ? p.reviews : DEFAULT_REVIEWS;
   return (reviews * rating + PRIOR_WEIGHT * PRIOR_RATING) / (reviews + PRIOR_WEIGHT);
 }
 
 function mapsLink(p) {
-  const query = [p.name, p.bairro, "Rio de Janeiro"].filter(Boolean).join(", ");
+  const query = [p.name, p.address, p.bairro, "Rio de Janeiro"].filter(Boolean).join(", ");
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
@@ -235,7 +237,7 @@ export default function RioGuideApp() {
   const placeText = (place, field) => {
     const custom = PLACE_TRANSLATIONS[language]?.[place.id]?.[field];
     if (custom) return custom;
-    if (field === "tip") return TIP_TRANSLATIONS[language]?.[place.id] || place.tip;
+    if (field === "tip") return (language !== "pt" && place[`tip_${language}`]) || TIP_TRANSLATIONS[language]?.[place.id] || place.tip;
     if (field === "price") return translatePrice(language, place.price);
     return place[field];
   };
@@ -412,6 +414,8 @@ export default function RioGuideApp() {
         </div>
       )}
 
+      {activeTab === "explorar" && <WeatherBar language={language} onRainyDay={() => { setActiveTab("roteiro"); setTimeout(() => document.getElementById("roteiro-dia-de-chuva")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }} />}
+
       {showIntro && activeTab === "explorar" && (
         <div style={{ margin: "18px 20px 0", background: "#0C3A3E", borderRadius: 16, padding: 20, position: "relative", border: "1px solid rgba(118,195,57,0.25)" }}>
           <button onClick={() => setShowIntro(false)} aria-label={language === "en" ? "Close welcome message" : language === "es" ? "Cerrar bienvenida" : "Fechar mensagem de boas-vindas"} style={{ position: "absolute", top: 12, right: 12, background: "rgba(225,220,198,0.1)", border: "none", borderRadius: "50%", width: 26, height: 26, color: "#E1DCC6", cursor: "pointer" }}>
@@ -575,7 +579,7 @@ export default function RioGuideApp() {
         <p style={{ margin: "0 0 12px", fontSize: 12.5, lineHeight: 1.5, color: "rgba(225,220,198,0.7)" }}>{tx("Sugestões de roteiro com lugares deste guia. Toque pra salvar e ajustar do seu jeito.")}</p>
         {READY_ITINERARIES.map((it) => {
           const done = it.places.every((id) => savedIds.includes(id));
-          return <div key={it.id} className="card" style={{ cursor: "default" }}>
+          return <div key={it.id} id={`roteiro-${it.id}`} className="card" style={{ cursor: "default" }}>
             <div style={{ fontFamily: "'Fraunces', serif", fontSize: 16, fontWeight: 600 }}>{it.icon} {it.title[language] || it.title.pt}</div>
             <p style={{ margin: "6px 0 10px", fontSize: 13, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{it.desc[language] || it.desc.pt}</p>
             <div style={{ fontSize: 12, color: "rgba(225,220,198,0.6)", marginBottom: 10 }}>{it.places.length} {tx("lugares")}: {it.places.map((id) => PLACES.find((p) => p.id === id)?.name).filter(Boolean).join(" → ")}</div>
@@ -624,6 +628,9 @@ export default function RioGuideApp() {
                   {p.price && (
                     <div style={{ marginTop: 3, fontSize: 11.5, color: "#E8B86D", fontWeight: 600 }}>{placeText(p, "price")}</div>
                   )}
+                  {p.award && (
+                    <div style={{ marginTop: 6, display: "inline-block", fontSize: 11, fontWeight: 700, color: "#042F35", background: "#E8B86D", borderRadius: 6, padding: "2px 7px" }}>🏅 {p.award[language] || p.award.pt}</div>
+                  )}
                 </div>
                 <div style={{ textAlign: "right", marginLeft: 10 }}>
                   {p.rating > 0 && <div style={{ display: "flex", alignItems: "center", gap: 3, color: "#76C339", fontSize: 13, fontWeight: 700 }}>
@@ -653,7 +660,8 @@ export default function RioGuideApp() {
               <X size={16} />
             </button>
             <div id="place-title" style={{ fontFamily: "'Fraunces', serif", fontSize: 22, fontWeight: 600, marginBottom: 6, paddingRight: 36 }}>{selected.name}</div>
-            <div style={{ color: "rgba(225,220,198,0.6)", fontSize: 13, marginBottom: selected.price ? 4 : 14 }}>{selected.bairro}</div>
+            <div style={{ color: "rgba(225,220,198,0.6)", fontSize: 13, marginBottom: selected.price || selected.award ? 4 : 14 }}>{selected.bairro}{selected.address ? ` · ${selected.address}` : ""}</div>
+            {selected.award && <div style={{ display: "inline-block", margin: "2px 0 10px", fontSize: 12, fontWeight: 700, color: "#042F35", background: "#E8B86D", borderRadius: 6, padding: "3px 8px" }}>🏅 {selected.award[language] || selected.award.pt}</div>}
             {selected.price && (
               <div style={{ color: "#E8B86D", fontSize: 13, fontWeight: 700, marginBottom: 14 }}>{placeText(selected, "price")}</div>
             )}
