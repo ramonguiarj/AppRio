@@ -46,3 +46,15 @@ O app não usa nenhum serviço pago. Os dados extras vêm do **OpenStreetMap** (
   português (`/lugar/...`), inglês (`/en/place/...`) e espanhol (`/es/lugar/...`),
   as listas `/lugares`, `/en/places`, `/es/lugares`, o `sitemap.xml` e o `robots.txt`.
 - Se o app mudar de endereço, configure a variável `SITE_URL` na Vercel (ex.: `https://seudominio.com.br`).
+
+## Previsão do tempo
+
+- `api/weather.js` traz a previsão de hoje do MET Norway (gratuito, liberado para uso comercial, crédito no app).
+  Se for chover, o app sugere o roteiro "Dia de chuva".
+
+## Lugares premiados (adicionados à mão)
+
+- `src/data/places-more.js`: hotéis, restaurantes e bares escolhidos por prêmios (Guia Michelin, Veja Rio
+  Comer & Beber, Top 500 Bars), com endereço. Para adicionar um lugar, copie um item e troque os dados.
+- As coordenadas são calculadas pelo endereço no build (`scripts/geocode-places.mjs`) e gravadas em
+  `src/data/places-more.geo.js`. Lugar sem coordenada encontrada não aparece (o log do build mostra quais).

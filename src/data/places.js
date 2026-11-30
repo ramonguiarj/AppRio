@@ -1,4 +1,7 @@
-export const PLACES = [
+import { PLACES_MORE } from "./places-more.js";
+import { GEO } from "./places-more.geo.js";
+
+const BASE_PLACES = [
   // ---------- HOSPEDAGEM (só 4.4+ estrelas) ----------
   { id: 1, name: "Windsor Guanabara Hotel", cat: "hospedagem", bairro: "Centro", lat: -22.9010092, lng: -43.1794854, rating: 4.5, price: "R$ 350–550 / noite (estimativa)", tip: "Perto do Sambódromo, fácil de explorar a pé" },
   { id: 2, name: "Hotel Vila Galé Rio de Janeiro", cat: "hospedagem", bairro: "Centro", lat: -22.9144444, lng: -43.1847222, rating: 4.6, price: "R$ 400–600 / noite (estimativa)", tip: "Piscina, academia e bom café da manhã" },
@@ -179,3 +182,10 @@ export const PLACES = [
   { id: 112, name: "Pluri Exchange Copacabana", cat: "servicos", sub: "cambio", bairro: "Copacabana", lat: -22.9777219, lng: -43.1903162, rating: 5.0, tip: "Melhor avaliada da cidade, atendimento rápido e cotação justa" },
   { id: 113, name: "Câmbio Exchange Ipanema", cat: "servicos", sub: "cambio", bairro: "Ipanema", lat: -22.9849307, lng: -43.1987721, rating: 4.7, tip: "Bem avaliada, na Rua Visconde de Pirajá" },
 ];
+
+// Lugares novos só entram quando têm coordenada (calculada no build pelo endereço)
+const MORE = PLACES_MORE
+  .filter((p) => Array.isArray(GEO[p.id]))
+  .map((p) => ({ ...p, lat: GEO[p.id][0], lng: GEO[p.id][1] }));
+
+export const PLACES = [...BASE_PLACES, ...MORE];

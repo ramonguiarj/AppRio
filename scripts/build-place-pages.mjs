@@ -49,7 +49,7 @@ function text(lang, p, field) {
   if (lang === "pt") return p[field] || "";
   const custom = PLACE_TRANSLATIONS[lang]?.[p.id]?.[field];
   if (custom) return custom;
-  if (field === "tip") return TIP_TRANSLATIONS[lang]?.[p.id] || "";
+  if (field === "tip") return p[`tip_${lang}`] || TIP_TRANSLATIONS[lang]?.[p.id] || "";
   if (field === "price") return translatePrice(lang, p.price);
   return "";
 }
@@ -117,12 +117,14 @@ function placePage(lang, p) {
   const price = text(lang, p, "price");
   const title = `${p.name} — ${p.bairro}, Rio de Janeiro | RamonGuia`;
   const alternates = Object.fromEntries(Object.keys(LANGS).map((l) => [l, pathFor(l, p)]));
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.name, p.bairro, "Rio de Janeiro"].join(", "))}`;
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.name, p.address, p.bairro, "Rio de Janeiro"].filter(Boolean).join(", "))}`;
   const others = PLACES.filter((o) => o.cat === p.cat && o.id !== p.id).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 8);
   const body = `
       <p class="muted">${esc(topicLabel(lang, p.cat))} · ${esc(p.bairro)}</p>
       <h1>${esc(p.name)}</h1>
       ${p.rating ? `<p class="muted">${esc(ui.rating)}: ★ ${p.rating}${Number.isFinite(p.reviews) ? ` (${p.reviews.toLocaleString(LANGS[lang].html)} Google)` : ""}</p>` : ""}
+      ${p.award ? `<p class="price">🏅 ${esc(p.award[lang] || p.award.pt)}</p>` : ""}
+      ${p.address ? `<p class="muted">${esc(p.address)} · ${esc(p.bairro)}, Rio de Janeiro</p>` : ""}
       ${price ? `<p class="price">${esc(ui.price)}: ${esc(price)}</p>` : ""}
       ${p.priceUrl ? `<p class="muted"><a href="${esc(p.priceUrl)}" rel="nofollow noopener" target="_blank">${lang === "en" ? "Official ticket website" : lang === "es" ? "Sitio oficial de entradas" : "Site oficial de ingressos"} ↗</a></p>` : ""}
       ${tip ? `<p>${esc(tip)}</p>` : ""}
@@ -139,7 +141,7 @@ function placePage(lang, p) {
     name: p.name,
     description: [tip, historia].filter(Boolean).join(" ") || undefined,
     geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng },
-    address: { "@type": "PostalAddress", addressLocality: "Rio de Janeiro", addressRegion: "RJ", addressCountry: "BR", streetAddress: p.bairro },
+    address: { "@type": "PostalAddress", addressLocality: "Rio de Janeiro", addressRegion: "RJ", addressCountry: "BR", streetAddress: p.address ? `${p.address} - ${p.bairro}` : p.bairro },
     url: `${SITE}${pathFor(lang, p)}`,
   };
   return layout({ lang, title, desc: description(lang, p), path: pathFor(lang, p), alternates, body, jsonLd });
