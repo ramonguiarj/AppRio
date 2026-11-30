@@ -11,3 +11,20 @@
 7. Em ~1 minuto, a Vercel te dá um link tipo `rio-guia-app.vercel.app`. Esse é o link que você coloca na tag NFC do chaveiro e manda pros clientes.
 
 Qualquer atualização que você quiser fazer depois: edite os arquivos direto no GitHub (ou peça pra mim gerar um novo `App.jsx`) e a Vercel republica sozinha.
+
+## Onde mudar cada coisa
+
+- **Lugares** (nome, bairro, preço, dica, nota): `src/data/places.js`
+- **Dicas em inglês e espanhol, agenda traduzida**: `src/data/tips-i18n.js`
+- **WhatsApp, mensagens prontas e roteiros prontos**: `src/data/guide.js`
+  - Para o botão "Reservar" abrir uma página de reservas (ex.: Fluida), preencha `BOOKING_URL`.
+- **Agenda da Diversão, dicas essenciais e transporte**: `src/data/guide.js`
+- **Abas e subabas**: `src/data/topics.js`
+- **Textos da tela nos 3 idiomas**: `src/data/i18n.js`
+- **Logos**: `public/brand/` — **ícone do app**: `public/icons/`
+
+## App instalável e estatísticas
+
+- O app pode ser instalado na tela inicial do celular e abre sem internet (arquivos `public/manifest.webmanifest` e `public/sw.js`).
+  Se mudar algo grande e quiser forçar todo mundo a baixar a versão nova, troque `VERSION` no `public/sw.js`.
+- Estatísticas de visitas: no painel da Vercel, abra o projeto → aba **Analytics** → **Enable**.
