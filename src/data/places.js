@@ -184,8 +184,10 @@ const BASE_PLACES = [
 ];
 
 // Lugares novos só entram quando têm coordenada (calculada no build pelo endereço)
+// (ou informada à mão em places-more.js, quando a fonte oficial publica as coordenadas)
+const hasOwn = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng);
 const MORE = PLACES_MORE
-  .filter((p) => Array.isArray(GEO[p.id]))
-  .map((p) => ({ ...p, lat: GEO[p.id][0], lng: GEO[p.id][1] }));
+  .filter((p) => hasOwn(p) || Array.isArray(GEO[p.id]))
+  .map((p) => (hasOwn(p) ? p : { ...p, lat: GEO[p.id][0], lng: GEO[p.id][1] }));
 
 export const PLACES = [...BASE_PLACES, ...MORE];

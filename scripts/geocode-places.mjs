@@ -24,6 +24,15 @@ async function photon(q) {
   return (await r.json()).features || [];
 }
 
+// Nominatim (OpenStreetMap): conhece números de porta interpolados que o Photon às vezes não acha.
+// Política de uso: no máximo 1 pedido por segundo e com User-Agent identificado.
+async function nominatim(params) {
+  const q = new URLSearchParams({ ...params, format: "jsonv2", addressdetails: "1", limit: "5", countrycodes: "br", viewbox: BBOX, bounded: "1" });
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?${q}`, { headers: { "User-Agent": UA, "Accept-Language": "pt-BR" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`nominatim_${r.status}`);
+  return r.json();
+}
+
 function pick(features, check) {
   for (const f of features) {
     const [lng, lat] = f.geometry?.coordinates || [];
@@ -60,6 +69,25 @@ async function locate(place) {
     return nameWords.length > 0 && nameWords.every((w) => have.has(w)) && (sameStreet(p) || !p.street);
   });
   if (sameName) return { coords: sameName, how: "nome" };
+  // 3) Nominatim pelo endereço: rua e número têm que bater
+  const asCoords = (r) => [Math.round(Number(r.lat) * 1e6) / 1e6, Math.round(Number(r.lon) * 1e6) / 1e6];
+  const roadOk = (a = {}) => {
+    const have = new Set(keyWords(a.road || ""));
+    return streetWords.length > 0 && streetWords.every((w) => have.has(w));
+  };
+  const numberOk = (a = {}) => number && String(a.house_number || "").split(/[^0-9]/)[0] === number.replace(/\D/g, "");
+  await sleep(1100);
+  const nomAddr = await nominatim({ street: `${number || ""} ${street}`.trim(), city: "Rio de Janeiro" });
+  const hitAddr = nomAddr.find((r) => inRio(Number(r.lat), Number(r.lon)) && roadOk(r.address) && numberOk(r.address));
+  if (hitAddr) return { coords: asCoords(hitAddr), how: "endereço exato (Nominatim)" };
+  // 4) Nominatim pelo nome: nome tem que bater e a rua também
+  await sleep(1100);
+  const nomName = await nominatim({ q: `${place.name}, ${place.bairro}, Rio de Janeiro` });
+  const hitName = nomName.find((r) => {
+    const have = new Set(keyWords(r.name || ""));
+    return inRio(Number(r.lat), Number(r.lon)) && nameWords.length > 0 && nameWords.every((w) => have.has(w)) && (roadOk(r.address) || !r.address?.road);
+  });
+  if (hitName) return { coords: asCoords(hitName), how: "nome (Nominatim)" };
   return null;
 }
 
