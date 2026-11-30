@@ -1,6 +1,5 @@
 // Lista mais lugares bem avaliados de cada categoria, direto do Google Places.
-// A resposta fica guardada na Vercel por 7 dias, então o Google é consultado
-// poucas vezes por semana (custo baixo), mas os dados se mantêm atualizados.
+// A resposta fica guardada na Vercel por 30 dias, pra ficar dentro da cota gratuita do Google.
 import { RIO_BOUNDS, googleFetch, neighborhoodOf, priceText, hoursOf, insideRio } from "./_google.js";
 
 const BAIRROS_TURISTICOS = ["Copacabana", "Ipanema", "Leblon", "Botafogo", "Flamengo", "Centro", "Lapa", "Santa Teresa", "Barra da Tijuca"];
