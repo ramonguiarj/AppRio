@@ -33,7 +33,7 @@ Qualquer atualização que você quiser fazer depois: edite os arquivos direto n
 
 - `api/explore-places.js` busca mais lugares bem avaliados de cada categoria no Google Places
   (as buscas por bairro e as notas mínimas ficam no objeto `PLANOS`). A resposta fica guardada
-  na Vercel por 7 dias, então o Google é consultado poucas vezes por semana.
+  na Vercel por 30 dias, pra ficar dentro da cota gratuita do Google.
 - `api/place-details.js` traz o horário de funcionamento de um lugar quando a ficha é aberta.
 - As duas rotas usam a variável `GOOGLE_PLACES_API_KEY` (a mesma da busca) e a **Places API (New)**.
 

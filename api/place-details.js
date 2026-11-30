@@ -1,6 +1,6 @@
 // Horário de funcionamento de um lugar (para "Aberto agora").
 // Recebe o id do Google (?id=) ou nome + coordenadas (?q=&lat=&lng=).
-// A resposta fica guardada na Vercel por 7 dias.
+// A resposta fica guardada na Vercel por 30 dias.
 import { googleFetch, hoursOf, insideRio } from "./_google.js";
 
 const FIELDS = ["id", "regularOpeningHours", "rating", "userRatingCount", "googleMapsUri", "businessStatus"];
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       });
       place = data.places?.[0] || null;
     }
-    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800");
     return res.status(200).json(place ? shape(place) : { id: null, hours: null });
   } catch {
     return res.status(502).json({ erro: "Indisponível." });

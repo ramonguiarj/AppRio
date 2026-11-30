@@ -145,7 +145,7 @@ export default async function handler(req, res) {
   if (falhas === resultados.length) return res.status(502).json({ erro: "Busca externa indisponível." });
 
   const lugares = [...vistos.values()].filter((p) => p.name);
-  // Guarda na Vercel por 7 dias; depois atualiza em segundo plano
-  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400");
+  // Guarda na Vercel por 30 dias; depois atualiza em segundo plano
+  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=2592000, stale-while-revalidate=604800");
   return res.status(200).json({ categoria, atualizadoEm: new Date().toISOString(), lugares });
 }
