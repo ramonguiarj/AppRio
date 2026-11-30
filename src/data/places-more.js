@@ -23,7 +23,7 @@ export const PLACES_MORE = [
   // ---------- HOSPEDAGEM ----------
   { id: 300, name: "Copacabana Palace, A Belmond Hotel", cat: "hospedagem", bairro: "Copacabana", address: "Avenida Atlântica, 1702", award: MICHELIN.key2,
     tip: "Ícone de 1923 na orla de Copacabana, com piscina famosa e restaurantes premiados", tip_en: "A 1923 icon on Copacabana's seafront, with a famous pool and award-winning restaurants", tip_es: "Un ícono de 1923 frente a la playa de Copacabana, con su famosa piscina y restaurantes premiados" },
-  { id: 301, name: "Hotel Santa Teresa Rio MGallery", cat: "hospedagem", bairro: "Santa Teresa", address: "Rua Almirante Alexandrino, 660", award: MICHELIN.key1,
+  { id: 301, name: "Hotel Santa Teresa Rio MGallery", cat: "hospedagem", bairro: "Santa Teresa", address: "Rua Almirante Alexandrino, 660", lat: -22.92141, lng: -43.18753 /* GPS oficial: all.accor.com */, award: MICHELIN.key1,
     tip: "Casarão histórico cercado de natureza no bairro boêmio de Santa Teresa", tip_en: "Historic mansion surrounded by greenery in bohemian Santa Teresa", tip_es: "Casona histórica rodeada de naturaleza en el bohemio barrio de Santa Teresa" },
   { id: 302, name: "Janeiro Hotel", cat: "hospedagem", bairro: "Leblon", address: "Avenida Delfim Moreira, 696", award: MICHELIN.hotel,
     tip: "De frente para a praia do Leblon, design moderno e vista aberta para o mar", tip_en: "Facing Leblon Beach, with modern design and open ocean views", tip_es: "Frente a la playa de Leblon, con diseño moderno y vista abierta al mar" },
