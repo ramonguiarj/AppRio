@@ -17,9 +17,19 @@ const keyWords = (s) => normalize(s).split(" ").filter((w) => w.length > 2 && !S
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const inRio = (lat, lng) => lat >= -23.09 && lat <= -22.74 && lng >= -43.8 && lng <= -43.09;
 
-async function photon(q) {
+async function photon(q, tries = 3) {
   const params = new URLSearchParams({ q, limit: "8", bbox: BBOX });
-  const r = await fetch(`https://photon.komoot.io/api/?${params}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000) });
+  let r;
+  for (let i = 1; ; i++) {
+    try {
+      r = await fetch(`https://photon.komoot.io/api/?${params}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000 * i) });
+      if (r.status >= 500 && i < tries) { await sleep(2000 * i); continue; }
+      break;
+    } catch (err) {
+      if (i >= tries) throw err;
+      await sleep(2000 * i);
+    }
+  }
   if (!r.ok) throw new Error(`photon_${r.status}`);
   return (await r.json()).features || [];
 }
@@ -91,11 +101,24 @@ async function locate(place) {
   return null;
 }
 
-const result = { ...PREVIOUS };
+// Coordenadas já encontradas em builds anteriores (publicadas pelo próprio site em /geo-cache.json).
+// Assim o build só procura o que ainda falta e não perde nada se o serviço de mapas estiver lento.
+const SITE = process.env.SITE_URL || "https://guiario.vercel.app";
+let LIVE = {};
+try {
+  const r = await fetch(`${SITE}/geo-cache.json`, { signal: AbortSignal.timeout(10000) });
+  if (r.ok) LIVE = await r.json();
+} catch { /* sem cache: procura tudo */ }
+const ids = new Set(PLACES_MORE.map((p) => String(p.id)));
+const valid = (c) => Array.isArray(c) && c.length === 2 && inRio(c[0], c[1]);
+const result = {};
+for (const [id, c] of Object.entries({ ...LIVE, ...PREVIOUS })) if (ids.has(id) && valid(c)) result[id] = c;
+console.log(`Coordenadas já conhecidas: ${Object.keys(result).length}`);
 let ok = 0;
 let failed = [];
 for (const place of PLACES_MORE) {
   if (Number.isFinite(place.lat) && Number.isFinite(place.lng)) continue;
+  if (result[place.id]) continue;
   try {
     const found = await locate(place);
     if (found) { result[place.id] = found.coords; ok++; console.log(`  ✓ ${place.name} (${found.how})`); }
@@ -107,6 +130,7 @@ for (const place of PLACES_MORE) {
 }
 
 const body = Object.entries(result).map(([id, [lat, lng]]) => `  ${id}: [${lat}, ${lng}],`).join("\n");
-writeFileSync(OUT, `// Arquivo gerado por scripts/geocode-places.mjs durante o build. Não edite à mão.\n// id: [lat, lng]\nexport const GEO = {\n${body}\n};\n`);
+writeFileSync(new URL("../public/geo-cache.json", import.meta.url), JSON.stringify(result));
+writeFileSync(OUT, `// Coordenadas dos lugares de places-more.js (cache). O build completa as que faltam.\n// id: [lat, lng]\nexport const GEO = {\n${body}\n};\n`);
 console.log(`Coordenadas: ${ok} encontradas, ${failed.length} sem resultado.`);
 if (failed.length) console.log(`  Sem coordenada (não aparecem no app): ${failed.join("; ")}`);
