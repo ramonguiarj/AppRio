@@ -188,6 +188,7 @@ export const TIP_TRANSLATIONS = {
 // Textos de preço que não são faixas "R$ x–y"
 export const PRICE_PHRASES = {
   en: {
+    "$$ no Guia Michelin": "$$ in the MICHELIN Guide", "$$$ no Guia Michelin": "$$$ in the MICHELIN Guide", "$$$$ no Guia Michelin": "$$$$ in the MICHELIN Guide",
     "Gratuito": "Free",
     "Preço baixo — bom pra pechinchar": "Low prices — good for bargaining",
     "Preço médio — artesanato": "Mid-range prices — handicrafts",
@@ -195,6 +196,7 @@ export const PRICE_PHRASES = {
     "Lojas de grife, preço mais alto": "Designer shops, higher prices",
   },
   es: {
+    "$$ no Guia Michelin": "$$ en la Guía MICHELIN", "$$$ no Guia Michelin": "$$$ en la Guía MICHELIN", "$$$$ no Guia Michelin": "$$$$ en la Guía MICHELIN",
     "Gratuito": "Gratis",
     "Preço baixo — bom pra pechinchar": "Precios bajos — se puede regatear",
     "Preço médio — artesanato": "Precios medios — artesanía",

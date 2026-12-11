@@ -103,7 +103,7 @@ export const PLACE_TRANSLATIONS = {
 export const EXTRA_COPY = {
   en: {
     "Passeios com o Ramon": "Tours with Ramon", "em linha reta": "straight-line distance", "avaliações no Google": "Google reviews",
-    "Reservar passeio pelo WhatsApp": "Book a tour on WhatsApp", "Falar com o Ramon no WhatsApp": "Chat with Ramon on WhatsApp",
+    "Reservar passeio pelo WhatsApp": "Book a tour on WhatsApp", "Passeio com busca no hotel pelo WhatsApp": "Tour with hotel pickup on WhatsApp", "Incluir num passeio com o Ramon": "Add it to a tour with Ramon", "Fazer com o Ramon": "Do it with Ramon", "Consultar preços": "Check prices", "Passeio guiado com fotos": "Guided tour with photos", "O Ramon é guia e fotógrafo no Rio. Ele monta o passeio com você e te busca no hotel.": "Ramon is a guide and photographer in Rio. He plans the tour with you and picks you up at your hotel.", "Ver passeios": "See tours", "Falar com o Ramon no WhatsApp": "Chat with Ramon on WhatsApp",
     "Enviar roteiro pro Ramon no WhatsApp": "Send this itinerary to Ramon on WhatsApp", "Compartilhar roteiro": "Share itinerary",
     "Link copiado!": "Link copied!", "Roteiros prontos": "Ready-made itineraries", "Usar este roteiro": "Use this itinerary",
     "Sugestões de roteiro com lugares deste guia. Toque pra salvar e ajustar do seu jeito.": "Itinerary ideas using places from this guide. Tap to save and adjust them your way.",
@@ -119,7 +119,7 @@ export const EXTRA_COPY = {
   },
   es: {
     "Passeios com o Ramon": "Paseos con Ramon", "em linha reta": "distancia en línea recta", "avaliações no Google": "reseñas en Google",
-    "Reservar passeio pelo WhatsApp": "Reservar paseo por WhatsApp", "Falar com o Ramon no WhatsApp": "Hablar con Ramon por WhatsApp",
+    "Reservar passeio pelo WhatsApp": "Reservar paseo por WhatsApp", "Passeio com busca no hotel pelo WhatsApp": "Paseo con recogida en el hotel por WhatsApp", "Incluir num passeio com o Ramon": "Incluirlo en un paseo con Ramon", "Fazer com o Ramon": "Hacerlo con Ramon", "Consultar preços": "Consultar precios", "Passeio guiado com fotos": "Paseo guiado con fotos", "O Ramon é guia e fotógrafo no Rio. Ele monta o passeio com você e te busca no hotel.": "Ramon es guía y fotógrafo en Río. Arma el paseo contigo y te busca en el hotel.", "Ver passeios": "Ver paseos", "Falar com o Ramon no WhatsApp": "Hablar con Ramon por WhatsApp",
     "Enviar roteiro pro Ramon no WhatsApp": "Enviar este itinerario a Ramon por WhatsApp", "Compartilhar roteiro": "Compartir itinerario",
     "Link copiado!": "¡Enlace copiado!", "Roteiros prontos": "Itinerarios listos", "Usar este roteiro": "Usar este itinerario",
     "Sugestões de roteiro com lugares deste guia. Toque pra salvar e ajustar do seu jeito.": "Ideas de itinerario con lugares de esta guía. Tócalas para guardarlas y ajustarlas a tu manera.",

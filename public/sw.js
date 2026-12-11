@@ -3,7 +3,7 @@
 // - Arquivos do app (JS, CSS, imagens, fontes): usa o que já está salvo e atualiza em segundo plano.
 // - Mapa: guarda os pedaços do mapa já vistos (até 300).
 // - A busca no Google (/api) nunca é salva.
-const VERSION = "v2";
+const VERSION = "v3";
 const APP_CACHE = `ramonguia-app-${VERSION}`;
 const TILE_CACHE = `ramonguia-tiles-${VERSION}`;
 const MAX_TILES = 300;

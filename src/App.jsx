@@ -11,6 +11,7 @@ import { TOPICS, SUBTABS, CAT_ICON } from "./data/topics.js";
 import { PLACES } from "./data/places.js";
 import { AGENDA_DIVERSAO, ESSENTIALS, TRANSPORT_MODES } from "./data/guide.js";
 import { Analytics } from "@vercel/analytics/react";
+import { pageview } from "@vercel/analytics";
 import { GUIDE_TRANSLATIONS, PLACE_TRANSLATIONS, translate, TOPIC_BLURBS } from "./data/i18n.js";
 import { TIP_TRANSLATIONS, translatePrice, AGENDA_TRANSLATIONS } from "./data/tips-i18n.js";
 import { READY_ITINERARIES, WHATSAPP_MESSAGES, BOOKING_URL, whatsappLink } from "./data/guide.js";
@@ -191,6 +192,8 @@ export default function RioGuideApp() {
     catch { return "pt"; }
   });
   const tx = (text) => translate(language, text);
+  // Conta cada toque no WhatsApp como uma visita à página "/whatsapp/<origem>" no Vercel Analytics (grátis).
+  const countWhatsapp = (origem) => { try { pageview({ route: "/whatsapp/[origem]", path: `/whatsapp/${origem}` }); } catch {} };
   const [activeTopic, setActiveTopic] = useState("turismo");
   const [activeTab, setActiveTab] = useState("explorar");
   const [savedIds, setSavedIds] = useState(() => { try { return JSON.parse(localStorage.getItem("apprio-saved-places") || "[]").filter(isValidId); } catch { return []; } });
@@ -352,7 +355,9 @@ export default function RioGuideApp() {
     if (coords) {
       return items.map((p) => ({ ...p, dist: haversine(coords.lat, coords.lng, p.lat, p.lng) })).sort((a, b) => a.dist - b.dist);
     }
-    return [...items].sort((a, b) => rankScore(b) - rankScore(a));
+    // Em Alimentação > Todos, os cafés vêm depois dos restaurantes de almoço e jantar.
+    const onlyCafe = (p) => activeTopic === "alimentacao" && activeSub === "todos" && Array.isArray(p.meals) && p.meals.length > 0 && p.meals.every((m) => m === "cafe");
+    return [...items].sort((a, b) => (onlyCafe(a) - onlyCafe(b)) || (rankScore(b) - rankScore(a)));
   }, [activeTopic, activeSub, coords, search.results, filterNeighborhood, highRatingOnly, onlyWithPrice, priceBand, onlyOpenNow, hoursCache, clock]);
 
   const currentTopic = TOPICS.find((t) => t.id === activeTopic);
@@ -433,6 +438,17 @@ export default function RioGuideApp() {
         </div>
       )}
 
+      {activeTab === "explorar" && activeTopic !== "sobre" && (
+        <div style={{ margin: "12px 20px 0", background: "#0C3A3E", borderRadius: 16, padding: 16, border: "1px solid rgba(37,211,102,0.4)" }}>
+          <div style={{ fontFamily: "'Fraunces', serif", fontSize: 16, fontWeight: 600, marginBottom: 4 }}>📸 {tx("Passeio guiado com fotos")}</div>
+          <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{tx("O Ramon é guia e fotógrafo no Rio. Ele monta o passeio com você e te busca no hotel.")}</p>
+          <div style={{ display: "flex", gap: 8 }}>
+            <a href={whatsappLink(WHATSAPP_MESSAGES.geral[language])} onClick={() => countWhatsapp("inicio")} target="_blank" rel="noreferrer" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 11, padding: "10px 12px", background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 13.5 }}><MessageCircle size={15} /> WhatsApp</a>
+            <button type="button" onClick={() => changeTopic("sobre")} style={{ flex: 1, borderRadius: 11, padding: "10px 12px", border: "1px solid rgba(225,220,198,0.25)", background: "transparent", color: "#E1DCC6", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}>{tx("Ver passeios")}</button>
+          </div>
+        </div>
+      )}
+
       {(activeTab === "explorar" || activeTab === "mapa") && <div style={{ marginTop: 22 }}><WaveDivider /></div>}
 
       {(activeTab === "explorar" || activeTab === "mapa") && <div style={{ padding: "16px 20px 4px" }}>
@@ -483,6 +499,7 @@ export default function RioGuideApp() {
             </a>
             <a
               href={whatsappLink(WHATSAPP_MESSAGES.geral[language])}
+              onClick={() => countWhatsapp("passeios")}
               target="_blank" rel="noreferrer"
               style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "#25D366", color: "#042F35", padding: "13px 16px", borderRadius: 12, fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
@@ -572,7 +589,7 @@ export default function RioGuideApp() {
           {shareStatus && <p role="status" style={{ margin: "6px 0 0", fontSize: 12, color: "#76C339", textAlign: "center" }}>{shareStatus}</p>}
           <div style={{ marginTop: 16, background: "#0C3A3E", borderRadius: 14, padding: 16, border: "1px solid rgba(37,211,102,0.4)" }}>
             <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.5 }}>{tx("Quer um passeio guiado por esses lugares? Mande o roteiro pro Ramon e ele monta tudo com você.")}</p>
-            <a href={itineraryWhatsapp} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: 13, background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 14 }}><MessageCircle size={16} /> {tx("Enviar roteiro pro Ramon no WhatsApp")}</a>
+            <a href={itineraryWhatsapp} onClick={() => countWhatsapp("meu-roteiro")} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: 13, background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 14 }}><MessageCircle size={16} /> {tx("Enviar roteiro pro Ramon no WhatsApp")}</a>
           </div>
         </>}
         <h3 style={{ margin: "26px 0 4px", fontFamily: "'Fraunces', serif", fontSize: 18 }}>{tx("Roteiros prontos")}</h3>
@@ -583,10 +600,13 @@ export default function RioGuideApp() {
             <div style={{ fontFamily: "'Fraunces', serif", fontSize: 16, fontWeight: 600 }}>{it.icon} {it.title[language] || it.title.pt}</div>
             <p style={{ margin: "6px 0 10px", fontSize: 13, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{it.desc[language] || it.desc.pt}</p>
             <div style={{ fontSize: 12, color: "rgba(225,220,198,0.6)", marginBottom: 10 }}>{it.places.length} {tx("lugares")}: {it.places.map((id) => PLACES.find((p) => p.id === id)?.name).filter(Boolean).join(" → ")}</div>
-            <button type="button" disabled={done} onClick={() => applyReadyItinerary(it)} style={{ border: 0, borderRadius: 9, padding: "9px 12px", background: done ? "rgba(118,195,57,0.25)" : "#76C339", color: "#042F35", fontWeight: 700, cursor: done ? "default" : "pointer" }}>{done ? "✓" : tx("Usar este roteiro")}</button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button type="button" disabled={done} onClick={() => applyReadyItinerary(it)} style={{ border: 0, borderRadius: 9, padding: "9px 12px", background: done ? "rgba(118,195,57,0.25)" : "#76C339", color: "#042F35", fontWeight: 700, cursor: done ? "default" : "pointer" }}>{done ? "✓" : tx("Usar este roteiro")}</button>
+              <a href={whatsappLink(WHATSAPP_MESSAGES.pronto[language](it.title[language] || it.title.pt, it.places.map((id, i) => { const p = PLACES.find((x) => x.id === id); return p ? `${i + 1}. ${p.name}` : null; }).filter(Boolean).join("\n")))} onClick={() => countWhatsapp(`roteiro-${it.id}`)} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 9, padding: "9px 12px", background: "#25D366", color: "#042F35", fontWeight: 700, fontSize: 13.5, textDecoration: "none" }}><MessageCircle size={14} /> {tx("Fazer com o Ramon")}</a>
+            </div>
           </div>;
         })}
-      </div>) : activeTab === "dicas" ? (<div style={{ padding: "18px 20px" }}><h2 style={{ margin: "0 0 8px", fontFamily: "'Fraunces', serif" }}>{tx("Dicas essenciais pra quem chega agora")}</h2>{installPrompt && <button type="button" onClick={installApp} style={{ width: "100%", margin: "0 0 12px", border: 0, borderRadius: 12, padding: 12, background: "#E8B86D", color: "#042F35", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>📲 {tx("Instalar o app")}</button>}<p>{tx("Informações gerais: preços, horários e avaliações podem mudar. Confirme os detalhes diretamente com o estabelecimento antes de sair.")}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "rgba(225,220,198,0.76)" }}>{tx("As faixas de hospedagem e alimentação são estimativas para planejamento e variam por data, ocupação e consumo.")}</p>{ESSENTIALS.map((e, i) => <div key={i} className="card"><span style={{ fontWeight: 700 }}>{e.icon} {guideCopy("essentials", i, "title", e.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("essentials", i, "text", e.text)}</div></div>)}{TRANSPORT_MODES.map((m,i)=><div key={i} className="card"><span style={{ fontWeight: 700 }}>{m.icon} {guideCopy("transport", i, "title", m.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("transport", i, "text", m.text)}</div></div>)}<div style={{ marginTop: 8, background: "#0C3A3E", borderRadius: 14, padding: 16, border: "1px solid rgba(37,211,102,0.4)" }}><p style={{ margin: "0 0 12px", fontSize: 13 }}>{tx("Precisa de ajuda com seu roteiro? Fale com o Ramon.")}</p><a href={whatsappLink(WHATSAPP_MESSAGES.geral[language])} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: 13, background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 14 }}><MessageCircle size={16} /> {tx("Falar com o Ramon no WhatsApp")}</a></div><p style={{ marginTop: 16, fontSize: 12.5 }}><a href={language === "en" ? "/en/places" : language === "es" ? "/es/lugares" : "/lugares"} style={{ color: "#76C339" }}>{language === "en" ? "See all places in the guide" : language === "es" ? "Ver todos los lugares de la guía" : "Ver todos os lugares do guia"}</a></p></div>) : (activeTopic === "sobre" || activeTopic === "transporte" || (activeTopic === "diversao" && activeSub === "agenda")) ? null : <><div style={{ padding: "10px 20px 0" }}><input type="search" value={searchText} maxLength={120} onChange={(e) => { setSearchText(e.target.value); search.buscar(e.target.value); }} placeholder={tx("Buscar por nome, bairro ou tipo...")} aria-label={tx("Buscar por nome, bairro ou tipo...")} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(225,220,198,0.2)", background: "#0C3A3E", color: "#E1DCC6", fontSize: 14 }} />{search.carregando && <p role="status" style={{ fontSize: 12 }}>{tx("Localizando...")}</p>}{search.erro && <p role="alert" style={{ color: "#E27D60", fontSize: 12 }}>{search.erro}</p>}{extraPlaces.loading && <p role="status" style={{ fontSize: 12, color: "rgba(225,220,198,0.65)" }}>{tx("Carregando mais lugares...")}</p>}{search.origem === "externo" && <p style={{ color: "#E8B86D", fontSize: 12 }}>{language === "en" ? "OpenStreetMap data. Confirm current details before visiting." : language === "es" ? "Datos de OpenStreetMap. Confirma los detalles antes de ir." : "Dados do OpenStreetMap. Confirme as informações antes de visitar."}</p>}</div>
+      </div>) : activeTab === "dicas" ? (<div style={{ padding: "18px 20px" }}><h2 style={{ margin: "0 0 8px", fontFamily: "'Fraunces', serif" }}>{tx("Dicas essenciais pra quem chega agora")}</h2>{installPrompt && <button type="button" onClick={installApp} style={{ width: "100%", margin: "0 0 12px", border: 0, borderRadius: 12, padding: 12, background: "#E8B86D", color: "#042F35", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>📲 {tx("Instalar o app")}</button>}<p>{tx("Informações gerais: preços, horários e avaliações podem mudar. Confirme os detalhes diretamente com o estabelecimento antes de sair.")}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "rgba(225,220,198,0.76)" }}>{tx("As faixas de hospedagem e alimentação são estimativas para planejamento e variam por data, ocupação e consumo.")}</p>{ESSENTIALS.map((e, i) => <div key={i} className="card"><span style={{ fontWeight: 700 }}>{e.icon} {guideCopy("essentials", i, "title", e.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("essentials", i, "text", e.text)}</div></div>)}{TRANSPORT_MODES.map((m,i)=><div key={i} className="card"><span style={{ fontWeight: 700 }}>{m.icon} {guideCopy("transport", i, "title", m.title)}</span><div style={{ marginTop: 6, lineHeight: 1.5, color: "rgba(225,220,198,0.78)" }}>{guideCopy("transport", i, "text", m.text)}</div></div>)}<div style={{ marginTop: 8, background: "#0C3A3E", borderRadius: 14, padding: 16, border: "1px solid rgba(37,211,102,0.4)" }}><p style={{ margin: "0 0 12px", fontSize: 13 }}>{tx("Precisa de ajuda com seu roteiro? Fale com o Ramon.")}</p><a href={whatsappLink(WHATSAPP_MESSAGES.geral[language])} onClick={() => countWhatsapp("dicas")} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: 13, background: "#25D366", color: "#042F35", textDecoration: "none", fontWeight: 700, fontSize: 14 }}><MessageCircle size={16} /> {tx("Falar com o Ramon no WhatsApp")}</a></div><p style={{ marginTop: 16, fontSize: 12.5 }}><a href={language === "en" ? "/en/places" : language === "es" ? "/es/lugares" : "/lugares"} style={{ color: "#76C339" }}>{language === "en" ? "See all places in the guide" : language === "es" ? "Ver todos los lugares de la guía" : "Ver todos os lugares do guia"}</a></p></div>) : (activeTopic === "sobre" || activeTopic === "transporte" || (activeTopic === "diversao" && activeSub === "agenda")) ? null : <><div style={{ padding: "10px 20px 0" }}><input type="search" value={searchText} maxLength={120} onChange={(e) => { setSearchText(e.target.value); search.buscar(e.target.value); }} placeholder={tx("Buscar por nome, bairro ou tipo...")} aria-label={tx("Buscar por nome, bairro ou tipo...")} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(225,220,198,0.2)", background: "#0C3A3E", color: "#E1DCC6", fontSize: 14 }} />{search.carregando && <p role="status" style={{ fontSize: 12 }}>{tx("Localizando...")}</p>}{search.erro && <p role="alert" style={{ color: "#E27D60", fontSize: 12 }}>{search.erro}</p>}{extraPlaces.loading && <p role="status" style={{ fontSize: 12, color: "rgba(225,220,198,0.65)" }}>{tx("Carregando mais lugares...")}</p>}{search.origem === "externo" && <p style={{ color: "#E8B86D", fontSize: 12 }}>{language === "en" ? "OpenStreetMap data. Confirm current details before visiting." : language === "es" ? "Datos de OpenStreetMap. Confirma los detalles antes de ir." : "Dados do OpenStreetMap. Confirme as informações antes de visitar."}</p>}</div>
         <div style={{ padding: "8px 20px 0" }}>
           <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 2px", border: 0, background: "transparent", color: "#76C339", fontWeight: 700, cursor: "pointer" }}>
             <span>{showFilters ? tx("Ocultar filtros") : tx("Mostrar filtros")}</span><span aria-hidden="true">{showFilters ? "−" : "+"}</span>
@@ -710,13 +730,27 @@ export default function RioGuideApp() {
             >
               <Navigation size={15} /> {tx("Ver rota no Google Maps")}
             </a>
+            {!selected.price && (selected.cat === "hospedagem" || selected.cat === "alimentacao") && (
+              <a href={`https://www.google.com/search?q=${encodeURIComponent(`${selected.name} ${selected.bairro || ""} Rio de Janeiro ${selected.cat === "hospedagem" ? "diária" : "cardápio preço"}`)}`} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 10, color: "#76C339", fontSize: 12.5, fontWeight: 700, textAlign: "center", textDecoration: "underline" }}>{tx("Consultar preços")} ↗</a>
+            )}
             {(selected.cat === "turismo" || selected.cat === "praias") && (
               <a
                 href={BOOKING_URL || whatsappLink(WHATSAPP_MESSAGES.lugar[language](selected.name))}
+                onClick={() => countWhatsapp(selected.cat)}
                 target="_blank" rel="noreferrer"
                 style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "#25D366", color: "#042F35", padding: "12px 16px", borderRadius: 12, fontWeight: 700, fontSize: 14, textDecoration: "none" }}
               >
                 <MessageCircle size={16} /> {tx("Reservar passeio pelo WhatsApp")}
+              </a>
+            )}
+            {["hospedagem", "alimentacao", "diversao", "compras"].includes(selected.cat) && (
+              <a
+                href={whatsappLink((selected.cat === "hospedagem" ? WHATSAPP_MESSAGES.hotel : WHATSAPP_MESSAGES.incluir)[language](selected.name))}
+                onClick={() => countWhatsapp(selected.cat)}
+                target="_blank" rel="noreferrer"
+                style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "#25D366", color: "#042F35", padding: "12px 16px", borderRadius: 12, fontWeight: 700, fontSize: 14, textDecoration: "none" }}
+              >
+                <MessageCircle size={16} /> {tx(selected.cat === "hospedagem" ? "Passeio com busca no hotel pelo WhatsApp" : "Incluir num passeio com o Ramon")}
               </a>
             )}
           </div>

@@ -1,4 +1,5 @@
 export const TOPICS = [
+  { id: "sobre", label: "Passeios com o Ramon", icon: "\u{1F4F8}", blurb: "Passeios guiados e ensaios fotográficos com o Ramon. Fale direto com ele pelo WhatsApp." },
   { id: "hospedagem", label: "Hospedagem", icon: "\u{1F3E8}", blurb: "Hotéis muito bem avaliados no Centro histórico e na Zona Sul, com faixa de preço estimada." },
   { id: "alimentacao", label: "Alimentação", icon: "\u{1F37D}\uFE0F", blurb: "Do café da manhã ao jantar — restaurantes premiados, avaliados entre 3 e 5 estrelas no Google." },
   { id: "diversao", label: "Diversão", icon: "\u{1F3B6}", blurb: "Pagode, samba e shows ao vivo pra sentir a energia carioca à noite." },
@@ -7,7 +8,6 @@ export const TOPICS = [
   { id: "compras", label: "Compras", icon: "\u{1F6CD}\uFE0F", blurb: "Lembrancinhas em Saara e Uruguaiana, e os shoppings do Centro e da Zona Sul." },
   { id: "transporte", label: "Transporte", icon: "\u{1F687}", blurb: "Como se locomover pela cidade: metrô, trem, VLT, ônibus e app de táxi." },
   { id: "servicos", label: "Serviços", icon: "\u{1F3E5}", blurb: "Aeroportos, rodoviária, hospitais e casas de câmbio no Centro e na Zona Sul." },
-  { id: "sobre", label: "Passeios com o Ramon", icon: "\u{1F4F8}", blurb: "Passeios guiados e ensaios fotográficos com o Ramon. Fale direto com ele pelo WhatsApp." },
 ];
 
 export const SUBTABS = {

@@ -90,7 +90,7 @@ function layout({ lang, title, desc, path, alternates, body, jsonLd }) {
     <meta property="og:title" content="${esc(title)}" />
     <meta property="og:description" content="${esc(desc)}" />
     <meta property="og:url" content="${SITE}${path}" />
-    <meta property="og:image" content="${SITE}/icons/icon-512.png" />
+    <meta property="og:image" content="${SITE}/brand/og-image.jpg" />
     <meta property="og:locale" content="${L.og}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

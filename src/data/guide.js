@@ -19,6 +19,21 @@ export const WHATSAPP_MESSAGES = {
     en: (nome) => `Hi Ramon! I saw "${nome}" in the RamonGuia app and I'd like to book a tour.`,
     es: (nome) => `¡Hola, Ramon! Vi "${nome}" en la app RamonGuia y quiero reservar un paseo.`,
   },
+  hotel: {
+    pt: (nome) => `Olá, Ramon! Vi o app RamonGuia e vou ficar no "${nome}". Quero um passeio com busca no hotel.`,
+    en: (nome) => `Hi Ramon! I found the RamonGuia app and I'm staying at "${nome}". I'd like a tour with hotel pickup.`,
+    es: (nome) => `¡Hola, Ramon! Vi la app RamonGuia y me voy a quedar en "${nome}". Quiero un paseo con recogida en el hotel.`,
+  },
+  incluir: {
+    pt: (nome) => `Olá, Ramon! Vi "${nome}" no app RamonGuia e quero incluir num passeio com você.`,
+    en: (nome) => `Hi Ramon! I saw "${nome}" in the RamonGuia app and I'd like to include it in a tour with you.`,
+    es: (nome) => `¡Hola, Ramon! Vi "${nome}" en la app RamonGuia y quiero incluirlo en un paseo contigo.`,
+  },
+  pronto: {
+    pt: (titulo, lista) => `Olá, Ramon! Vi o roteiro "${titulo}" no app RamonGuia e quero fazer com você:\n${lista}`,
+    en: (titulo, lista) => `Hi Ramon! I saw the "${titulo}" itinerary in the RamonGuia app and I'd like to do it with you:\n${lista}`,
+    es: (titulo, lista) => `¡Hola, Ramon! Vi el itinerario "${titulo}" en la app RamonGuia y quiero hacerlo contigo:\n${lista}`,
+  },
   roteiro: {
     pt: (lista) => `Olá, Ramon! Montei este roteiro no app RamonGuia e quero um passeio:\n${lista}`,
     en: (lista) => `Hi Ramon! I put together this itinerary in the RamonGuia app and I'd like a tour:\n${lista}`,
