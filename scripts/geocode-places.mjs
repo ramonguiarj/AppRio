@@ -17,10 +17,28 @@ const keyWords = (s) => normalize(s).split(" ").filter((w) => w.length > 2 && !S
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const inRio = (lat, lng) => lat >= -23.09 && lat <= -22.74 && lng >= -43.8 && lng <= -43.09;
 
+// O Photon e o Nominatim recusam (503/429) ou derrubam a conexão quando recebem pedidos rápidos demais.
+// Por isso: um intervalo mínimo entre pedidos e novas tentativas com espera crescente.
+let lastRequest = 0;
+async function politeFetch(url, headers, label, timeoutMs) {
+  for (let attempt = 0; ; attempt++) {
+    const wait = lastRequest + 1100 - Date.now();
+    if (wait > 0) await sleep(wait);
+    lastRequest = Date.now();
+    try {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (r.ok) return r;
+      if (![429, 502, 503, 504].includes(r.status) || attempt >= 4) throw new Error(`${label}_${r.status}`);
+    } catch (err) {
+      if (String(err.message).startsWith(label) || attempt >= 4) throw err;
+    }
+    await sleep(3000 * 2 ** attempt); // 3s, 6s, 12s, 24s
+  }
+}
+
 async function photon(q) {
   const params = new URLSearchParams({ q, limit: "8", bbox: BBOX });
-  const r = await fetch(`https://photon.komoot.io/api/?${params}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) throw new Error(`photon_${r.status}`);
+  const r = await politeFetch(`https://photon.komoot.io/api/?${params}`, { "User-Agent": UA }, "photon", 10000);
   return (await r.json()).features || [];
 }
 
@@ -28,8 +46,7 @@ async function photon(q) {
 // Política de uso: no máximo 1 pedido por segundo e com User-Agent identificado.
 async function nominatim(params) {
   const q = new URLSearchParams({ ...params, format: "jsonv2", addressdetails: "1", limit: "5", countrycodes: "br", viewbox: BBOX, bounded: "1" });
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?${q}`, { headers: { "User-Agent": UA, "Accept-Language": "pt-BR" }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`nominatim_${r.status}`);
+  const r = await politeFetch(`https://nominatim.openstreetmap.org/search?${q}`, { "User-Agent": UA, "Accept-Language": "pt-BR" }, "nominatim", 15000);
   return r.json();
 }
 
