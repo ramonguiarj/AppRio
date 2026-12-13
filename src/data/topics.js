@@ -2,7 +2,7 @@ export const TOPICS = [
   { id: "sobre", label: "Passeios com o Ramon", icon: "\u{1F4F8}", blurb: "Passeios guiados e ensaios fotográficos com o Ramon. Fale direto com ele pelo WhatsApp." },
   { id: "hospedagem", label: "Hospedagem", icon: "\u{1F3E8}", blurb: "Hotéis muito bem avaliados no Centro histórico e na Zona Sul, com faixa de preço estimada." },
   { id: "alimentacao", label: "Alimentação", icon: "\u{1F37D}\uFE0F", blurb: "Do café da manhã ao jantar — restaurantes premiados, avaliados entre 3 e 5 estrelas no Google." },
-  { id: "diversao", label: "Diversão", icon: "\u{1F3B6}", blurb: "Pagode, samba e shows ao vivo pra sentir a energia carioca à noite." },
+  { id: "diversao", label: "Diversão", icon: "\u{1F3B6}", blurb: "Samba, pagode, forró, rock, eletrônica e mais: escolha o gênero e veja onde ouvir ao vivo." },
   { id: "turismo", label: "Pontos Turísticos", icon: "\u26F0\uFE0F", blurb: "Os clássicos do Rio, com preço do ingresso e um resumo da história de cada um." },
   { id: "praias", label: "Praias", icon: "\u{1F3D6}\uFE0F", blurb: "Todas as praias do Rio, da Zona Sul à Barra e ao litoral oeste." },
   { id: "compras", label: "Compras", icon: "\u{1F6CD}\uFE0F", blurb: "Lembrancinhas em Saara e Uruguaiana, e os shoppings do Centro e da Zona Sul." },
@@ -14,6 +14,17 @@ export const SUBTABS = {
   diversao: [
     { id: "todos", label: "Todos" },
     { id: "agenda", label: "Agenda da semana" },
+    // Gêneros musicais: cada lugar de diversão tem "genres" com um ou mais destes ids.
+    // Só entra gênero com pelo menos 2 lugares conferidos.
+    { id: "samba", label: "Samba", genre: true },
+    { id: "pagode", label: "Pagode", genre: true },
+    { id: "choro", label: "Choro", genre: true },
+    { id: "mpb", label: "MPB e bossa nova", genre: true },
+    { id: "jazz", label: "Jazz e blues", genre: true },
+    { id: "rock", label: "Rock", genre: true },
+    { id: "forro", label: "Forró", genre: true },
+    { id: "funk", label: "Funk e ritmos latinos", genre: true },
+    { id: "eletronica", label: "Eletrônica", genre: true },
   ],
   alimentacao: [
     { id: "todos", label: "Todos" },

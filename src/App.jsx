@@ -8,6 +8,8 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { TOPICS, SUBTABS, CAT_ICON } from "./data/topics.js";
+// Diversão: os gêneros musicais são subabas marcadas com "genre: true" em topics.js
+const isGenre = (id) => Boolean(SUBTABS.diversao.find((s) => s.id === id)?.genre);
 import { PLACES } from "./data/places.js";
 import { AGENDA_DIVERSAO, ESSENTIALS, TRANSPORT_MODES } from "./data/guide.js";
 import { Analytics } from "@vercel/analytics/react";
@@ -320,7 +322,7 @@ export default function RioGuideApp() {
       .catch(() => {});
     return () => controller.abort();
   }, [selected]);
-  const searchBase = useMemo(() => [...PLACES, ...extraPlaces.extra].filter((p) => p.cat === activeTopic && (activeTopic !== "alimentacao" || activeSub === "todos" || (p.meals || []).includes(activeSub)) && (!["turismo", "servicos", "compras"].includes(activeTopic) || activeSub === "todos" || p.sub === activeSub)), [activeTopic, activeSub, extraPlaces.extra]);
+  const searchBase = useMemo(() => [...PLACES, ...extraPlaces.extra].filter((p) => p.cat === activeTopic && (activeTopic !== "alimentacao" || activeSub === "todos" || (p.meals || []).includes(activeSub)) && (!["turismo", "servicos", "compras"].includes(activeTopic) || activeSub === "todos" || p.sub === activeSub) && (activeTopic !== "diversao" || !isGenre(activeSub) || (p.genres || []).includes(activeSub))), [activeTopic, activeSub, extraPlaces.extra]);
   const search = useSmartSearch(searchBase, activeTopic, language);
   const neighborhoods = useMemo(() => [...new Set([...searchBase, ...search.results].map((p) => p.bairro).filter(Boolean))].sort((a, b) => a.localeCompare(b, language)), [searchBase, search.results, language]);
   const setAppLanguage = (value) => { setLanguage(value); try { localStorage.setItem("apprio-language", value); } catch {} };
@@ -351,6 +353,10 @@ export default function RioGuideApp() {
     }
     if ((activeTopic === "turismo" || activeTopic === "servicos" || activeTopic === "compras") && activeSub !== "todos") {
       items = items.filter((p) => p.sub === activeSub);
+    }
+    // Diversão: filtro por gênero musical
+    if (activeTopic === "diversao" && isGenre(activeSub)) {
+      items = items.filter((p) => (p.genres || []).includes(activeSub));
     }
     if (coords) {
       return items.map((p) => ({ ...p, dist: haversine(coords.lat, coords.lng, p.lat, p.lng) })).sort((a, b) => a.dist - b.dist);
@@ -560,10 +566,20 @@ export default function RioGuideApp() {
 
       {activeTab !== "roteiro" && activeTab !== "dicas" && activeTopic !== "sobre" && activeTopic !== "transporte" && subtabs && (
         <div className="scrollRow" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "6px 20px 4px" }}>
-          {subtabs.filter((s) => activeTab !== "mapa" || s.id !== "agenda").map((s) => (
+          {subtabs.filter((s) => (activeTab !== "mapa" || s.id !== "agenda") && !s.genre).map((s) => (
             <button key={s.id} className={"subchip " + (activeSub === s.id ? "active" : "")} onClick={() => setActiveSub(s.id)}>
               {s.id === "nascer" && <Sunrise size={11} style={{ marginRight: 4, verticalAlign: -1 }} />}
               {s.id === "por-do-sol" && <Sunset size={11} style={{ marginRight: 4, verticalAlign: -1 }} />}
+              {tx(s.label)}
+            </button>
+          ))}
+        </div>
+      )}
+      {activeTab !== "roteiro" && activeTab !== "dicas" && activeTopic === "diversao" && (
+        <div className="scrollRow" role="group" aria-label={tx("Gênero")} style={{ display: "flex", gap: 6, overflowX: "auto", padding: "4px 20px 4px", alignItems: "center" }}>
+          <span style={{ fontSize: 11, color: "rgba(225,220,198,0.6)", whiteSpace: "nowrap", flexShrink: 0 }}>🎵 {tx("Gênero")}</span>
+          {SUBTABS.diversao.filter((s) => s.genre).map((s) => (
+            <button key={s.id} type="button" aria-pressed={activeSub === s.id} className={"subchip " + (activeSub === s.id ? "active" : "")} onClick={() => setActiveSub(activeSub === s.id ? "todos" : s.id)}>
               {tx(s.label)}
             </button>
           ))}
@@ -715,6 +731,7 @@ export default function RioGuideApp() {
                 )}
               </div>
             )}
+            {Array.isArray(selected.genres) && selected.genres.length > 0 && <p style={{ fontSize: 12.5, color: "#E8B86D", margin: "0 0 8px" }}>🎵 {selected.genres.map((g) => tx(SUBTABS.diversao.find((s) => s.id === g)?.label || g)).join(" · ")}</p>}
             {placeText(selected, "tip") && <p style={{ fontSize: 14, lineHeight: 1.5, color: "#E1DCC6", marginBottom: selected.historia ? 10 : 16 }}>{placeText(selected, "tip")}</p>}
             {selected.historia && (
               <div style={{ background: "rgba(225,220,198,0.06)", borderRadius: 10, padding: 12, marginBottom: 16 }}>
