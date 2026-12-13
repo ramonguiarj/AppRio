@@ -62,7 +62,8 @@ function pick(features, check) {
 async function locate(place) {
   const [street, number] = place.address.split(",").map((s) => s.trim());
   const streetWords = keyWords(street);
-  const nameWords = keyWords(place.name);
+  // "geoName": outro nome pelo qual o OpenStreetMap conhece o lugar (ex.: o salão onde a festa acontece)
+  const nameWords = keyWords(place.geoName || place.name);
   // 1) pelo endereço: a rua tem que bater; de preferência o número também
   const byAddress = await photon(`${street} ${number || ""}, ${place.bairro}, Rio de Janeiro`);
   const sameStreet = (p) => {
@@ -80,7 +81,7 @@ async function locate(place) {
   if (near) return { coords: near, how: "número vizinho" };
   // 2) pelo nome do lugar: nome tem que bater e a rua também
   await sleep(400);
-  const byName = await photon(`${place.name}, ${place.bairro}, Rio de Janeiro`);
+  const byName = await photon(`${place.geoName || place.name}, ${place.bairro}, Rio de Janeiro`);
   const sameName = pick(byName, (p) => {
     const have = new Set(keyWords(p.name || ""));
     return nameWords.length > 0 && nameWords.every((w) => have.has(w)) && (sameStreet(p) || !p.street);
@@ -99,7 +100,7 @@ async function locate(place) {
   if (hitAddr) return { coords: asCoords(hitAddr), how: "endereço exato (Nominatim)" };
   // 4) Nominatim pelo nome: nome tem que bater e a rua também
   await sleep(1100);
-  const nomName = await nominatim({ q: `${place.name}, ${place.bairro}, Rio de Janeiro` });
+  const nomName = await nominatim({ q: `${place.geoName || place.name}, ${place.bairro}, Rio de Janeiro` });
   const hitName = nomName.find((r) => {
     const have = new Set(keyWords(r.name || ""));
     return inRio(Number(r.lat), Number(r.lon)) && nameWords.length > 0 && nameWords.every((w) => have.has(w)) && (roadOk(r.address) || !r.address?.road);
@@ -120,7 +121,7 @@ for (const place of PLACES_MORE) {
       failed.push(place.name);
       // Pistas para conferir à mão: o que o Photon acha só pelo nome (sem bairro) e pela rua
       try {
-        for (const q of [`${place.name}, Rio de Janeiro`, `${place.address}, Rio de Janeiro`]) {
+        for (const q of [`${place.geoName || place.name}, Rio de Janeiro`, `${place.address}, Rio de Janeiro`]) {
           const hits = (await photon(q)).slice(0, 4).map((f) => { const p = f.properties || {}; const [lng, lat] = f.geometry?.coordinates || []; return `${p.name || "-"} | ${p.street || "-"} ${p.housenumber || ""} | ${p.district || p.suburb || p.city || "-"} | ${p.osm_type || ""}${p.osm_id || ""} | ${lat},${lng}`; });
           console.log(`    ? ${place.name} [${q}]: ${hits.join(" || ") || "nada"}`);
         }
