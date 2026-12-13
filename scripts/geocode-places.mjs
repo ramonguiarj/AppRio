@@ -116,7 +116,16 @@ for (const place of PLACES_MORE) {
   try {
     const found = await locate(place);
     if (found) { result[place.id] = found.coords; ok++; console.log(`  ✓ ${place.name} (${found.how})`); }
-    else { failed.push(place.name); }
+    else {
+      failed.push(place.name);
+      // Pistas para conferir à mão: o que o Photon acha só pelo nome (sem bairro) e pela rua
+      try {
+        for (const q of [`${place.name}, Rio de Janeiro`, `${place.address}, Rio de Janeiro`]) {
+          const hits = (await photon(q)).slice(0, 4).map((f) => { const p = f.properties || {}; const [lng, lat] = f.geometry?.coordinates || []; return `${p.name || "-"} | ${p.street || "-"} ${p.housenumber || ""} | ${p.district || p.suburb || p.city || "-"} | ${p.osm_type || ""}${p.osm_id || ""} | ${lat},${lng}`; });
+          console.log(`    ? ${place.name} [${q}]: ${hits.join(" || ") || "nada"}`);
+        }
+      } catch {}
+    }
   } catch (err) {
     failed.push(`${place.name} (${err.message})`);
   }
